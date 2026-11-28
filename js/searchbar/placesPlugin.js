@@ -96,6 +96,8 @@ async function showSearchbarPlaceResults (text, input, inputFlags, pluginName = 
       delete: function () {
         places.deleteHistory(result.url)
       },
+      // Min+: an × on hover removes the page from history (and from autocomplete)
+      showDeleteButton: !result.isBookmarked,
       icon: 'carbon:wikis'
     }
 
@@ -186,6 +188,23 @@ async function showSearchbarPlaceResults (text, input, inputFlags, pluginName = 
     }
   })
 }
+
+// Min+: Shift+Delete removes the highlighted suggestion from history, and drops the text it autocompleted
+document.addEventListener('keydown', function (e) {
+  if (!(e.shiftKey && e.key === 'Delete')) return
+  const input = document.activeElement
+  if (!input || input.tagName !== 'INPUT') return
+  const item = document.querySelector('#searchbar .searchbar-item:focus, #searchbar .searchbar-item.fakefocus')
+  if (!item || !item.plusDelete) return
+  e.preventDefault()
+  e.stopPropagation()
+  item.plusDelete()
+  if (input.selectionEnd === input.value.length && input.selectionStart < input.selectionEnd) {
+    input.value = input.value.substring(0, input.selectionStart)
+    input.removeAttribute('data-autocomplete-text')
+    input.removeAttribute('data-autocomplete-ref')
+  }
+}, true)
 
 function initialize () {
   searchbarPlugins.register('places', {

@@ -161,6 +161,17 @@ function removeTrackingParams (url) {
   }
 }
 
+/* Min+: some sites load essential things from their own "third-party" domains, and blocking those breaks
+   the site (TikTok shows "Something went wrong" after a while). Treat these families as first-party. */
+const plusSameOwner = [
+  { site: /(^|\.)tiktok\.com$/, hosts: /(^|\.)(tiktok[vw]?\.(com|us|eu)|tiktokcdn(-[a-z]+)?\.com|ttwstatic\.com|byteoversea\.com|ibyteimg\.com|ibytedtos\.com)$/ }
+]
+function plusIsSameOwner (domain, url) {
+  if (!domain) return false
+  const host = parser.getUrlHost(url)
+  return plusSameOwner.some(g => g.site.test(domain) && g.hosts.test(host))
+}
+
 function handleRequest (details, callback) {
   /* eslint-disable standard/no-callback-literal */
 
@@ -197,7 +208,7 @@ function handleRequest (details, callback) {
     }
   }
 
-  if (enabledFilteringOptions.blockingLevel > 0 && !isExceptionDomain) {
+  if (enabledFilteringOptions.blockingLevel > 0 && !isExceptionDomain && !plusIsSameOwner(domain, details.url)) {
     if (
       (enabledFilteringOptions.blockingLevel === 1 && (!domain || requestIsThirdParty(domain, details.url))) ||
       (enabledFilteringOptions.blockingLevel === 2)

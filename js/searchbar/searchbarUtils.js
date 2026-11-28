@@ -193,6 +193,14 @@ function createItem (data) {
     })
   }
 
+  // Min+: lets Shift+Delete remove the highlighted entry (like Chrome/Brave)
+  if (data.delete) {
+    item.plusDelete = function () {
+      data.delete(item)
+      if (item.parentNode) item.parentNode.removeChild(item)
+    }
+  }
+
   // delete button is just a pre-defined action button
   if (data.showDeleteButton) {
     data.button = {

@@ -12,6 +12,7 @@ Shortcuts
   Alt+D            TurboDL (download video/MP3 from YouTube, TikTok, Instagram, X, Twitch, Reddit…)
   Ctrl+Shift+S     split view with the previous tab (drag the divider, double-click to reset)
   Ctrl+Shift+G     game mode
+  Shift+Delete     remove the highlighted address-bar suggestion from history
   Alt+P            picture-in-picture          (video tools)
   Alt+. / Alt+,    faster / slower             (video tools)
   Alt+/            toggle 1x / 2x              (video tools)

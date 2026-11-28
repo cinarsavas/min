@@ -2,8 +2,8 @@
 
 ;(function () {
   const DEFAULTS = {
-    plusTabSleep: { enabled: false, minutes: 15, keepAudible: true, ramMeter: false },
-    plusMemory: { lowMemory: false, freeClosedTabs: true, unloadOtherTasks: true, otherTasksMinutes: 30 },
+    plusTabSleep: { enabled: true, minutes: 10, keepAudible: true, ramMeter: false, limitMB: 1200 },
+    plusMemory: { lowMemory: true, freeClosedTabs: true, unloadOtherTasks: true, otherTasksMinutes: 15 },
     plusDefaultBrowser: {},
     plusGameMode: { enabled: false, sleepTabs: true, keepAudible: true },
     plusDpi: { enabled: false, exePath: '', args: '', port: 1080, mode: 'list', sites: 'discord.com\ndiscord.gg\ndiscordapp.com\ndiscordapp.net\ndiscord.media\ndiscordcdn.com' },
@@ -75,6 +75,7 @@
       fields: [
         { name: 'enabled', type: 'toggle', label: 'Put inactive tabs to sleep' },
         { name: 'minutes', type: 'number', label: 'After this many minutes', min: 1, max: 600, dep: 'enabled' },
+        { name: 'limitMB', type: 'number', label: 'Also sleep the oldest tabs when Min+ uses more than this many MB (0 = off)', min: 0, max: 32000, dep: 'enabled' },
         { name: 'keepAudible', type: 'toggle', label: 'Never sleep tabs that are playing audio', dep: 'enabled' },
         { name: 'ramMeter', type: 'toggle', label: 'Show RAM meter in the tab bar (click it for per-tab usage)', dep: 'enabled' }
       ]

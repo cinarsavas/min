@@ -42,7 +42,7 @@ function autocompleteURL(input, url) {
   var hostname = urlObj.hostname
 
   // the different variations of the URL we can autocomplete
-  var possibleAutocompletions = [
+  let possibleAutocompletions = [
     // we start with the domain, including any non-standard ports (such as localhost:8080)
     [
       hostname + (urlObj.port ? ':' + urlObj.port : ''),
@@ -82,6 +82,14 @@ function autocompleteURL(input, url) {
     ]
   ]
     .map(completion => [completion[0], completion[1] ? completion[1].toString() : null])
+
+  // Min+: like Chrome/Brave, only fill in the site name (chess.com), not a whole page you visited once
+  // (chess.com/game/188174563180). Paths are completed once you start typing one.
+  var typed = input.value.substring(0, input.selectionStart)
+  if (typed.indexOf('/') === -1) {
+    var bareHost = hostname.replace(/^www\./, '') + (urlObj.port ? ':' + urlObj.port : '')
+    possibleAutocompletions = possibleAutocompletions.slice(0, 1).concat([[bareHost, urlObj.protocol + '//' + bareHost + '/']])
+  }
 
   var autocompleteResult = autocomplete(input, possibleAutocompletions)
 

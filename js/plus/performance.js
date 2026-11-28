@@ -47,10 +47,37 @@ const perf = {
     return count
   },
 
+  /* over the memory limit: sleep the background tabs you looked at longest ago, a few at a time */
+  enforceLimit: async function () {
+    const cfg = config.get('plusTabSleep')
+    if (!cfg.enabled || !(cfg.limitMB > 0)) return
+    let data
+    try { data = await ipc.invoke('plusGetMemory') } catch (e) { return }
+    let over = data.totalKB / 1024 - cfg.limitMB
+    if (over <= 0) return
+    const candidates = []
+    tasks.forEach(function (task) {
+      task.tabs.forEach(function (tab) {
+        if (!tab.hasWebContents || !tab.url || tab.id === tabs.getSelected()) return
+        if (cfg.keepAudible && tab.hasAudio && !tab.muted) return
+        candidates.push(tab)
+      })
+    })
+    candidates.sort((a, b) => (a.lastActivity || 0) - (b.lastActivity || 0))
+    for (const tab of candidates.slice(0, 3)) {
+      const kb = (data.perTab && data.perTab[tab.id]) || 0
+      if (perf.sleepTab(tab.id)) over -= kb / 1024
+      if (over <= 0) break
+    }
+  },
+
   setupSleeping: function (cfg) {
     clearInterval(perf.sleepTimer)
     if (cfg.enabled) {
-      perf.sleepTimer = setInterval(() => perf.sleepInactive(false), 60 * 1000)
+      perf.sleepTimer = setInterval(() => {
+        perf.sleepInactive(false)
+        perf.enforceLimit()
+      }, 30 * 1000)
     }
   },
 

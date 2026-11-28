@@ -11,8 +11,8 @@ const DEFAULTS = {
     mode: 'list',
     sites: 'discord.com\ndiscord.gg\ndiscordapp.com\ndiscordapp.net\ndiscord.media\ndiscordcdn.com'
   },
-  plusMemory: { lowMemory: false, freeClosedTabs: true, unloadOtherTasks: true, otherTasksMinutes: 30 },
-  plusTabSleep: { enabled: false, minutes: 15, keepAudible: true, ramMeter: false },
+  plusMemory: { lowMemory: true, freeClosedTabs: true, unloadOtherTasks: true, otherTasksMinutes: 15 },
+  plusTabSleep: { enabled: true, minutes: 10, keepAudible: true, ramMeter: false, limitMB: 1200 },
   plusGameMode: { enabled: false, sleepTabs: true, keepAudible: true },
   plusVideo: { enabled: false, sponsorBlock: true, sponsorCategories: 'sponsor,selfpromo,interaction,intro,outro', speedStep: 0.25 },
   plusPalette: { enabled: false },

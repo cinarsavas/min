@@ -1,5 +1,12 @@
 /* Min+ page-side helpers: SponsorBlock skipping and the JSON viewer */
 
+/* "Sign in with Google" (and other FedCM logins) can't work in Electron: it has no FedCM UI, so
+   navigator.credentials.get() fails and the button does nothing. Hiding FedCM makes sites fall back
+   to the normal login popup. */
+try {
+  electron.webFrame.executeJavaScript('try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}')
+} catch (e) {}
+
 ;(function () {
   /* ---------- SponsorBlock ---------- */
   var sponsor = { videoID: null, segments: [], skipped: {} }

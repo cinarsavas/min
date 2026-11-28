@@ -72,7 +72,7 @@ Export **everything** — bookmarks, history, settings, start page (with its vid
 ### + And more
 
 - **Chrome Web Store** — open an extension's store page and press *Add to Min*.
-- **Memory saving** — tab sleep, unload tasks you haven't used in a while, free closed tabs' memory right away, an optional low-memory mode, and a RAM meter in the tab bar.
+- **Memory saving** — tab sleep (on by default), a memory limit that puts the oldest tabs to sleep, unload tasks you haven't used in a while, free closed tabs' memory right away, an optional low-memory mode, and a RAM meter in the tab bar.
 - **Crash recovery** — if the browser UI crashes it reloads itself, and errors are logged so they can be reported.
 - **Video tools** — picture-in-picture, playback speed, SponsorBlock-style skipping.
 - **Command palette** — **Ctrl+/** (or type `/` in the address bar) to run anything.
@@ -93,6 +93,7 @@ Most extras are **off by default** — turn on what you want in **Preferences**.
 | `Ctrl+Shift+S` | Split view with the previous tab |
 | `Ctrl+/` | Command palette |
 | `Ctrl+Shift+G` | Game mode |
+| `Shift+Delete` | Remove the highlighted address-bar suggestion from history |
 | `Alt+P` | Picture-in-picture |
 | `Alt+.` / `Alt+,` | Play faster / slower |
 | `Alt+/` | Toggle 1× / 2× speed |
