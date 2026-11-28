@@ -15,7 +15,7 @@
 
 ## Features
 
-### ✨ A start page you can make your own
+### + A start page you can make your own
 
 Clock, greeting, shortcuts and your bookmarks over any image or **video** background. Videos pause when the tab isn't visible, so they cost nothing in the background.
 
@@ -29,7 +29,7 @@ Every part of it is adjustable from the **Customize** panel — background, blur
 
 <img src="docs/screenshots/customize.jpg" alt="Customize panel" width="100%">
 
-### ⬇ TurboDL — download video and audio
+### + TurboDL — download video and audio
 
 A built-in downloader for YouTube, TikTok, Instagram, X, Twitch, Reddit and [many more sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). Pick a quality or grab just the audio as MP3. Uses yt-dlp and FFmpeg, which Min+ fetches on first use. Open it with **Alt+D**, the button in the tab bar, or right-click a page.
 
@@ -39,37 +39,37 @@ Downloads run in a slim tray at the bottom, with progress, speed and time left.
 
 <img src="docs/screenshots/turbodl-progress.jpg" alt="TurboDL downloads in progress" width="100%">
 
-### ◫ Split view
+### + Split view
 
 Two tabs side by side in one window. Start it from the ⋮ menu or **Ctrl+Shift+S**, drag the divider to resize, double-click it to reset.
 
 <img src="docs/screenshots/split-view.jpg" alt="Split view" width="100%">
 
-### 🛡 Per-site ad-block shield
+### + Per-site ad-block shield
 
 Min's blocker, with a shield in the tab bar that shows how much it blocked on the page. One click turns blocking off for a site that breaks, and back on again.
 
 <img src="docs/screenshots/shield.jpg" alt="Ad-block shield" width="100%">
 
-### ⋮ A menu that's actually usable
+### + A menu that's actually usable
 
 New tab, private tab, task and window up top, zoom, bookmarks, history, downloads, TurboDL, extensions, quick toggles for split view / vertical tabs / compact mode, and sync. **Alt+M** opens it from the keyboard.
 
 <img src="docs/screenshots/menu.jpg" alt="Min+ menu" width="100%">
 
-### ⇄ Import from your old browser
+### + Import from your old browser
 
 Min+ finds Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox profiles on your PC and brings over bookmarks and history in one click. (Passwords can't be imported — those browsers encrypt them.)
 
 <img src="docs/screenshots/import.jpg" alt="Import from another browser" width="100%">
 
-### ☁ One-file sync
+### + One-file sync
 
 Export **everything** — bookmarks, history, settings, start page (with its video), open tabs, download history, userscripts and extensions — into a single `.minsync` file, and import it on another PC. Or point Min+ at a folder in OneDrive / Google Drive / Dropbox and every PC using it stays in sync by itself. All of it lives in the normal Preferences page, styled like the rest of Min.
 
 <img src="docs/screenshots/settings.jpg" alt="Sync settings" width="100%">
 
-### And more
+### + And more
 
 - **Chrome Web Store** — open an extension's store page and press *Add to Min*.
 - **Memory saving** — tab sleep, unload tasks you haven't used in a while, free closed tabs' memory right away, an optional low-memory mode, and a RAM meter in the tab bar.
