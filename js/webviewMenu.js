@@ -253,6 +253,9 @@ const webviewMenu = {
       ])
     }
 
+    /* Min+ items (TurboDL, split view, curl) */
+    require('plus/contextMenu.js').getSections(data, extraData).forEach(section => menuSections.push(section))
+
     var navigationActions = [
       {
         label: l('goBack'),

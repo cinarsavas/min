@@ -23,6 +23,7 @@ const modules = [
   'main/remoteActions.js',
   'main/keychainService.js',
   'js/util/proxy.js',
+  'main/plusMain.js',
   'main/themeMain.js'
 ]
 

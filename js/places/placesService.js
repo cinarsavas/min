@@ -157,6 +157,13 @@ function handleRequest (data, cb) {
           }
         }
         for (const key in pageData) {
+          // Min+: a bookmark the user renamed keeps its name when the page is visited again
+          if (key === 'renamed') {
+            continue
+          }
+          if (key === 'title' && item.customTitle && !pageData.renamed) {
+            continue
+          }
           if (key === 'extractedText') {
             item.searchIndex = tokenize(pageData.extractedText)
             item.extractedText = pageData.extractedText

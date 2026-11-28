@@ -51,7 +51,11 @@ function addTab (tabId = tabs.add(), options = {}) {
       focusWebview: options.enterEditMode === false
     })
     if (options.enterEditMode !== false) {
-      tabEditor.show(tabId)
+      // Min+: an empty tab shows the start page, whose own search box gets the cursor
+      const tab = tabs.get(tabId)
+      if (!(tab && !tab.url && require('newTabPage.js').focusSearch())) {
+        tabEditor.show(tabId)
+      }
     }
   } else {
     tabBar.getTab(tabId).scrollIntoView()
@@ -154,11 +158,15 @@ function setWindowTitle () {
     }
   }
 
-  const title = [
-    truncateString(tab.title || '', 100),
-    truncateString(task.name || '', 100),
-    'Min'
-  ].filter(str => !!str).join(' | ')
+  // Min+: with the system title bar the page title was shown twice (title bar + tab), so the bar only says Min
+  const separateTitlebar = require('util/settings/settings.js').get('useSeparateTitlebar')
+  const title = separateTitlebar
+    ? [truncateString(task.name || '', 100), 'Min'].filter(str => !!str).join(' | ')
+    : [
+        truncateString(tab.title || '', 100),
+        truncateString(task.name || '', 100),
+        'Min'
+      ].filter(str => !!str).join(' | ')
 
   if (document.title !== title) {
     document.title = title

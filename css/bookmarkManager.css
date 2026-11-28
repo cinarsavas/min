@@ -101,3 +101,26 @@
 .dark-theme .tag-edit-area .tag-input::-webkit-input-placeholder {
   color: rgba(255, 255, 255, 0.66);
 }
+
+/* Min+: renaming bookmarks */
+.bookmark-editor .bookmark-title-input {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 2px 0 4px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 1.05em;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.bookmark-editor .bookmark-title-input:hover {
+  border-color: rgba(127, 127, 127, 0.3);
+}
+.bookmark-editor .bookmark-title-input:focus {
+  border-color: rgba(127, 127, 127, 0.55);
+  background: rgba(127, 127, 127, 0.06);
+}

@@ -95,7 +95,9 @@ module.exports = function (platform, extraOptions) {
     },
     win: {
       target: 'dir',
-      icon: 'icons/icon256.ico'
+      icon: 'icons/icon256.ico',
+      // cross-building from Linux without wine: skip rcedit (scripts/setWindowsIcon.js sets the icon instead)
+      signAndEditExecutable: !process.env.MIN_NO_RCEDIT
     },
     mac: {
       icon: 'icons/icon.icns',

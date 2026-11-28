@@ -107,12 +107,31 @@ const bookmarkEditor = {
       editor.className += ' simplified'
     }
 
+    // Min+: the name is editable (also in the small editor that opens from the star)
+    var title = document.createElement('input')
+    title.className = 'title wide bookmark-title-input'
+    title.value = bookmarkEditor.currentInstance.bookmark.title
+    title.placeholder = bookmarkEditor.currentInstance.bookmark.url
+    title.spellcheck = false
+    var instance = bookmarkEditor.currentInstance
+    var saveTitle = function () {
+      var value = title.value.trim()
+      if (!value || value === instance.bookmark.title) return
+      instance.bookmark.title = value
+      places.updateItem(instance.bookmark.url, { title: value, customTitle: value, renamed: true })
+    }
+    title.addEventListener('change', saveTitle)
+    title.addEventListener('blur', saveTitle)
+    title.addEventListener('keydown', function (e) {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        saveTitle()
+        title.blur()
+      }
+    })
+    editor.appendChild(title)
+
     if (!options.simplified) {
-      // title input
-      var title = document.createElement('span')
-      title.className = 'title wide'
-      title.textContent = bookmarkEditor.currentInstance.bookmark.title
-      editor.appendChild(title)
 
       // URL
       var URLSpan = document.createElement('div')

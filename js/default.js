@@ -166,6 +166,35 @@ require('taskOverlay/taskOverlay.js').initialize()
 require('sessionRestore.js').initialize()
 require('bookmarkConverter.js').initialize()
 require('newTabPage.js').initialize()
+
+// Min+ features
+require('plus/animations.js').initialize()
+require('plus/layout.js').initialize()
+require('plus/turbodl.js').initialize()
+require('plus/performance.js').initialize()
+require('plus/videoTools.js').initialize()
+require('plus/splitView.js').initialize()
+require('plus/siteStyles.js').initialize()
+require('plus/workspaces.js').initialize()
+require('plus/commandPalette.js').initialize()
+require('plus/extensions.js').initialize()
+require('plus/sync.js').initialize()
+require('plus/appMenu.js').initialize()
+require('plus/navbarLayout.js').initialize()
+
+// handy from DevTools (Ctrl+Alt+Shift+I on the browser UI): minPlus.turbodl.start(url, 'mp3') etc.
+window.minPlus = {
+  turbodl: require('plus/turbodl.js'),
+  performance: require('plus/performance.js'),
+  splitView: require('plus/splitView.js'),
+  layout: require('plus/layout.js'),
+  videoTools: require('plus/videoTools.js'),
+  newTabPage: require('newTabPage.js'),
+  ui: require('plus/ui.js'),
+  places: require('places/places.js'),
+  extensions: require('plus/extensions.js'),
+  sync: require('plus/sync.js')
+}
 require('macHandoff.js').initialize()
 
 // default searchbar plugins

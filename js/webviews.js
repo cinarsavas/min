@@ -198,7 +198,8 @@ const webviews = {
       existingViewId,
       id: tabId,
       webPreferences: {
-        partition: partition || 'persist:webcontent'
+        // Min+: isolated tasks get their own persistent session
+        partition: partition || require('plus/workspaces.js').partitionFor(tasks.getTaskContainingTab(tabId))
       },
       boundsString: JSON.stringify(webviews.getViewBounds()),
       events: webviews.events.map(e => e.event).filter((i, idx, arr) => arr.indexOf(i) === idx)

@@ -239,8 +239,9 @@ const tabBar = {
   },
   initializeTabDragging: function () {
     tabBar.dragulaInstance = dragula([document.getElementById('tabs-inner')], {
-      direction: 'horizontal',
-      slideFactorX: 25
+      direction: tabBar.dragDirection || 'horizontal', // Min+: vertical tabs
+      slideFactorX: 25,
+      slideFactorY: 25
     })
 
     tabBar.dragulaInstance.on('drop', function (el, target, source, sibling) {

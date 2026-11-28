@@ -1,0 +1,933 @@
+/* Min+ main-process features: TurboDL, DPI bypass, memory stats, game mode, extensions */
+/* concatenated into main.build.js, so everything is wrapped to avoid name collisions */
+;(function () {
+  const childProcess = require('child_process')
+  const os = require('os')
+
+  // the window a message came from, or null if it's gone already
+  function senderWindow (e) {
+    try {
+      const w = windows.windowFromContents(e.sender)
+      return w && w.win && !w.win.isDestroyed() ? w.win : null
+    } catch (err) {
+      return null
+    }
+  }
+
+  /* ---------- low memory mode (needs a restart) ----------
+     Chromium normally gives every site (and every cross-site iframe: ads, embeds, YouTube players…) its own
+     process, and keeps a spare one ready for the next tab. That isolation is good for security but each process
+     costs tens of MB. Low memory mode shares processes per site and skips the spare one. */
+  const memoryCfg = settings.get('plusMemory') || {}
+  if (memoryCfg.lowMemory) {
+    app.commandLine.appendSwitch('process-per-site')
+    app.commandLine.appendSwitch('disable-site-isolation-trials')
+    app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,BackForwardCache')
+  }
+
+  /* ---------- TurboDL (built in: yt-dlp + FFmpeg) ---------- */
+
+  function splitArgs (str) {
+    // splits a command line, respecting double quotes
+    const out = []
+    const re = /"([^"]*)"|(\S+)/g
+    let m
+    while ((m = re.exec(str || '')) !== null) {
+      out.push(m[1] !== undefined ? m[1] : m[2])
+    }
+    return out
+  }
+
+  const isWin = process.platform === 'win32'
+  const tdlBinDir = path.join(app.getPath('userData'), 'turbodl-bin')
+  const exe = name => name + (isWin ? '.exe' : '')
+  const tdlJobs = {} // id: { proc, sender }
+  let tdlSetupPromise = null
+
+  function tdlConfig () {
+    return Object.assign({
+      outputDir: '',
+      ytdlpPath: '',
+      ffmpegPath: '',
+      videoQuality: 'best',
+      audioQuality: '320',
+      cookiesFromBrowser: ''
+    }, settings.get('plusTurboDL') || {})
+  }
+
+  function whichSync (name) {
+    const dirs = (process.env.PATH || '').split(path.delimiter)
+    for (const d of dirs) {
+      const p = path.join(d, exe(name))
+      try { if (fs.statSync(p).isFile()) return p } catch (e) {}
+    }
+    return null
+  }
+
+  function findYtDlp () {
+    const cfg = tdlConfig()
+    if (cfg.ytdlpPath && fs.existsSync(cfg.ytdlpPath)) return cfg.ytdlpPath
+    const local = path.join(tdlBinDir, exe('yt-dlp'))
+    if (fs.existsSync(local)) return local
+    return whichSync('yt-dlp')
+  }
+
+  function findFfmpegDir () {
+    const cfg = tdlConfig()
+    if (cfg.ffmpegPath && fs.existsSync(cfg.ffmpegPath)) {
+      return fs.statSync(cfg.ffmpegPath).isDirectory() ? cfg.ffmpegPath : path.dirname(cfg.ffmpegPath)
+    }
+    if (fs.existsSync(path.join(tdlBinDir, exe('ffmpeg')))) return tdlBinDir
+    const sys = whichSync('ffmpeg')
+    return sys ? path.dirname(sys) : null
+  }
+
+  async function downloadFile (url, dest, onProgress) {
+    const res = await net.fetch(url, { redirect: 'follow' })
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url)
+    const total = parseInt(res.headers.get('content-length')) || 0
+    const tmp = dest + '.part'
+    const out = fs.createWriteStream(tmp)
+    const reader = res.body.getReader()
+    let received = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      received += value.length
+      if (!out.write(Buffer.from(value))) {
+        await new Promise(resolve => out.once('drain', resolve))
+      }
+      onProgress && total && onProgress(received / total)
+    }
+    await new Promise(resolve => out.end(resolve))
+    fs.renameSync(tmp, dest)
+  }
+
+  function sendTo (sender, channel, data) {
+    try { if (!sender.isDestroyed()) sender.send(channel, data) } catch (e) {}
+  }
+
+  // fetches yt-dlp and FFmpeg into userData on first use
+  function ensureTools (sender) {
+    if (tdlSetupPromise) return tdlSetupPromise
+    tdlSetupPromise = (async function () {
+      fs.mkdirSync(tdlBinDir, { recursive: true })
+      if (!findYtDlp()) {
+        sendTo(sender, 'plusTdlSetup', { stage: 'Downloading yt-dlp', progress: 0 })
+        const url = isWin
+          ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+          : (process.platform === 'darwin' ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos' : 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux')
+        const dest = path.join(tdlBinDir, exe('yt-dlp'))
+        await downloadFile(url, dest, p => sendTo(sender, 'plusTdlSetup', { stage: 'Downloading yt-dlp', progress: p }))
+        if (!isWin) fs.chmodSync(dest, 0o755)
+      }
+      if (!findFfmpegDir() && isWin) {
+        sendTo(sender, 'plusTdlSetup', { stage: 'Downloading FFmpeg', progress: 0 })
+        const zip = path.join(tdlBinDir, 'ffmpeg.zip')
+        await downloadFile('https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip', zip,
+          p => sendTo(sender, 'plusTdlSetup', { stage: 'Downloading FFmpeg', progress: p }))
+        sendTo(sender, 'plusTdlSetup', { stage: 'Unpacking FFmpeg', progress: 1 })
+        const extractDir = path.join(tdlBinDir, 'ffmpeg-extract')
+        fs.mkdirSync(extractDir, { recursive: true })
+        // Windows 10+ ships bsdtar, which can read zip files
+        await new Promise((resolve, reject) => {
+          const p = childProcess.spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', extractDir], { windowsHide: true })
+          p.on('error', reject)
+          p.on('exit', code => code === 0 ? resolve() : reject(new Error('tar exited with ' + code)))
+        })
+        const findIn = function (dir, name) {
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name)
+            if (entry.isDirectory()) {
+              const r = findIn(full, name)
+              if (r) return r
+            } else if (entry.name.toLowerCase() === name) {
+              return full
+            }
+          }
+          return null
+        }
+        for (const name of ['ffmpeg.exe', 'ffprobe.exe']) {
+          const found = findIn(extractDir, name)
+          if (found) fs.copyFileSync(found, path.join(tdlBinDir, name))
+        }
+        fs.rmSync(extractDir, { recursive: true, force: true })
+        fs.rmSync(zip, { force: true })
+      }
+      sendTo(sender, 'plusTdlSetup', { stage: 'done', progress: 1 })
+      // keep yt-dlp fresh: self-update at most once a day (only our own copy)
+      const own = path.join(tdlBinDir, exe('yt-dlp'))
+      const stamp = path.join(tdlBinDir, 'last-update')
+      let last = 0
+      try { last = parseInt(fs.readFileSync(stamp, 'utf8')) || 0 } catch (e) {}
+      if (fs.existsSync(own) && Date.now() - last > 24 * 3600 * 1000) {
+        fs.writeFileSync(stamp, String(Date.now()))
+        childProcess.spawn(own, ['-U'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {})
+      }
+    })()
+    tdlSetupPromise.catch(() => { tdlSetupPromise = null })
+    return tdlSetupPromise
+  }
+
+  ipc.handle('plusTdlStatus', function () {
+    return { ytdlp: findYtDlp(), ffmpeg: findFfmpegDir(), outputDir: tdlConfig().outputDir || app.getPath('downloads') }
+  })
+
+  ipc.handle('plusTdlStart', async function (e, job) {
+    // job: { id, url, format: 'mp4' | 'mp3', quality }
+    const sender = e.sender
+    try {
+      await ensureTools(sender)
+    } catch (err) {
+      sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'error', error: 'Setup failed: ' + err.message })
+      return
+    }
+    const ytdlp = findYtDlp()
+    if (!ytdlp) {
+      sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'error', error: 'yt-dlp not found' })
+      return
+    }
+    const cfg = tdlConfig()
+    const outDir = cfg.outputDir || app.getPath('downloads')
+    const ffDir = findFfmpegDir()
+
+    const args = [
+      '--newline', '--no-playlist', '--no-mtime', '--windows-filenames',
+      '--progress-template', 'download:TDLP|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(info.title)s',
+      '--print', 'before_dl:TDLT|%(title)s',
+      '--print', 'after_move:TDLF|%(filepath)s',
+      '--no-simulate',
+      '-P', outDir,
+      '-o', '%(title).150B [%(id)s].%(ext)s'
+    ]
+    if (ffDir) args.push('--ffmpeg-location', ffDir)
+    if (cfg.cookiesFromBrowser) args.push('--cookies-from-browser', cfg.cookiesFromBrowser)
+
+    if (job.format === 'mp3') {
+      const q = job.quality || cfg.audioQuality || '320'
+      args.push('-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', q === 'best' ? '0' : q + 'K', '--embed-thumbnail', '--embed-metadata')
+    } else {
+      const q = job.quality || cfg.videoQuality || 'best'
+      const h = q === 'best' ? '' : '[height<=' + parseInt(q) + ']'
+      args.push('-f', 'bv*' + h + '[ext=mp4]+ba[ext=m4a]/bv*' + h + '+ba/b' + h + '/b', '--merge-output-format', 'mp4', '--remux-video', 'mp4')
+    }
+    args.push('--', job.url)
+
+    const proc = childProcess.spawn(ytdlp, args, { windowsHide: true })
+    tdlJobs[job.id] = { proc, cancelled: false }
+    let filePath = null
+    let stderr = ''
+    let buffer = ''
+
+    sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'starting' })
+
+    proc.stdout.on('data', function (chunk) {
+      buffer += chunk.toString('utf8')
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop()
+      lines.forEach(function (line) {
+        if (line.startsWith('TDLP|')) {
+          const parts = line.split('|')
+          sendTo(sender, 'plusTdlProgress', {
+            id: job.id,
+            status: 'downloading',
+            percent: parseFloat(parts[1]) || 0,
+            speed: (parts[2] || '').trim(),
+            eta: (parts[3] || '').trim(),
+            title: parts.slice(4).join('|')
+          })
+        } else if (line.startsWith('TDLT|')) {
+          sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'downloading', title: line.slice(5), percent: 0 })
+        } else if (line.startsWith('TDLF|')) {
+          filePath = line.slice(5).trim()
+        } else if (/\[(Merger|ExtractAudio|VideoRemuxer|EmbedThumbnail|Metadata)\]/.test(line)) {
+          sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'processing' })
+        }
+      })
+    })
+    proc.stderr.on('data', d => { stderr = (stderr + d.toString()).slice(-2000) })
+    proc.on('error', err => sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'error', error: err.message }))
+    proc.on('exit', function (code) {
+      const cancelled = tdlJobs[job.id] && tdlJobs[job.id].cancelled
+      delete tdlJobs[job.id]
+      if (cancelled) {
+        sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'cancelled' })
+      } else if (code === 0) {
+        sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'done', percent: 100, file: filePath })
+      } else {
+        const msg = (stderr.match(/ERROR:.*$/m) || [stderr.trim().split('\n').pop() || 'yt-dlp exited with code ' + code])[0]
+        sendTo(sender, 'plusTdlProgress', { id: job.id, status: 'error', error: msg })
+      }
+    })
+  })
+
+  ipc.on('plusTdlCancel', function (e, id) {
+    if (tdlJobs[id]) {
+      tdlJobs[id].cancelled = true
+      try { tdlJobs[id].proc.kill() } catch (err) {}
+    }
+  })
+
+  ipc.on('plusTdlShowFile', function (e, file) {
+    if (file && fs.existsSync(file)) {
+      shell.showItemInFolder(file)
+    } else {
+      shell.openPath(tdlConfig().outputDir || app.getPath('downloads'))
+    }
+  })
+
+  ipc.on('plusTdlOpenFile', function (e, file) {
+    if (file && fs.existsSync(file)) shell.openPath(file)
+  })
+
+  /* ---------- DPI bypass (ByeDPI / any local SOCKS proxy) ---------- */
+
+  let dpiProcess = null
+
+  function stopDpi () {
+    if (dpiProcess) {
+      try { dpiProcess.kill() } catch (e) {}
+      dpiProcess = null
+    }
+  }
+
+  function buildDpiPac (cfg) {
+    const port = parseInt(cfg.port) || 1080
+    const proxy = 'SOCKS5 127.0.0.1:' + port + '; SOCKS 127.0.0.1:' + port + '; DIRECT'
+    const sites = (cfg.sites || '').split(/[\s,]+/).map(s => s.trim().toLowerCase().replace(/^\*\./, '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean)
+    let script
+    if (cfg.mode === 'list') {
+      script = 'function FindProxyForURL(url, host) { host = host.toLowerCase(); var s = ' + JSON.stringify(sites) +
+        '; for (var i = 0; i < s.length; i++) { if (host === s[i] || dnsDomainIs(host, "." + s[i])) { return "' + proxy + '"; } } return "DIRECT"; }'
+    } else {
+      script = 'function FindProxyForURL(url, host) { if (isPlainHostName(host) || host === "127.0.0.1" || host === "localhost") { return "DIRECT"; } return "' + proxy + '"; }'
+    }
+    return 'data:application/x-ns-proxy-autoconfig;base64,' + Buffer.from(script).toString('base64')
+  }
+
+  function applyDpi () {
+    const cfg = settings.get('plusDpi') || {}
+    stopDpi()
+    if (!cfg.enabled) {
+      global.plusProxyOverride = null
+      global.plusApplyProxy && global.plusApplyProxy()
+      return
+    }
+    const port = parseInt(cfg.port) || 1080
+    if (cfg.exePath && fs.existsSync(cfg.exePath)) {
+      const argStr = (cfg.args === undefined || cfg.args === '') ? '-i 127.0.0.1 -p {port} -d 1 -r 1+s' : cfg.args
+      const args = splitArgs(argStr).map(a => a.replace(/\{port\}/g, port))
+      try {
+        dpiProcess = childProcess.spawn(cfg.exePath, args, { windowsHide: true, stdio: 'ignore' })
+        dpiProcess.on('error', e => console.warn('DPI bypass failed to start', e))
+        dpiProcess.on('exit', () => { dpiProcess = null })
+      } catch (e) {
+        console.warn(e)
+      }
+    }
+    global.plusProxyOverride = { pacScript: buildDpiPac(cfg) }
+    global.plusApplyProxy && global.plusApplyProxy()
+  }
+
+  app.on('will-quit', stopDpi)
+
+  app.once('ready', function () {
+    settings.listen('plusDpi', function () {
+      applyDpi()
+    })
+  })
+
+  ipc.handle('plusDpiStatus', function () {
+    const cfg = settings.get('plusDpi') || {}
+    return { enabled: !!cfg.enabled, running: !!dpiProcess }
+  })
+
+  /* ---------- memory stats ---------- */
+
+  ipc.handle('plusGetMemory', function () {
+    // Task Manager shows private memory; workingSetSize includes shared pages and double-counts them across processes
+    const metrics = app.getAppMetrics()
+    const byPid = {}
+    let total = 0
+    let gpu = 0
+    metrics.forEach(function (m) {
+      const kb = (m.memory && (m.memory.privateBytes || m.memory.workingSetSize)) || 0
+      byPid[m.pid] = kb
+      total += kb
+      if (m.type === 'GPU') gpu += kb
+    })
+    const perTab = {}
+    let tabsTotal = 0
+    for (const id in viewMap) {
+      try {
+        const pid = viewMap[id].webContents.getOSProcessId()
+        perTab[id] = byPid[pid] || 0
+        tabsTotal += perTab[id]
+      } catch (e) {}
+    }
+    return { totalKB: total, perTab, gpuKB: gpu, otherKB: Math.max(0, total - tabsTotal - gpu) }
+  })
+
+  /* ---------- game mode ---------- */
+
+  ipc.on('plusGameMode', function (e, enabled) {
+    const prio = enabled ? os.constants.priority.PRIORITY_BELOW_NORMAL : os.constants.priority.PRIORITY_NORMAL
+    app.getAppMetrics().forEach(function (m) {
+      try { os.setPriority(m.pid, prio) } catch (err) {}
+    })
+    for (const id in viewMap) {
+      try { viewMap[id].webContents.setBackgroundThrottling(true) } catch (err) {}
+    }
+  })
+
+  /* ---------- Chrome extensions: unpacked folders + Chrome Web Store installs ---------- */
+
+  const zlib = require('zlib')
+  const crypto = require('crypto')
+  const extensionsDir = path.join(app.getPath('userData'), 'extensions')
+
+  function extApi () {
+    const ses = session.fromPartition('persist:webcontent')
+    return ses.extensions || ses
+  }
+
+  // minimal zip reader (stored + deflate), enough for extension packages
+  function unzipTo (buf, dest) {
+    let eocd = -1
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+    }
+    if (eocd < 0) throw new Error('not a zip file')
+    const count = buf.readUInt16LE(eocd + 10)
+    let p = buf.readUInt32LE(eocd + 16)
+    const root = path.resolve(dest)
+    for (let n = 0; n < count; n++) {
+      if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('bad zip directory')
+      const method = buf.readUInt16LE(p + 10)
+      const compSize = buf.readUInt32LE(p + 20)
+      const nameLen = buf.readUInt16LE(p + 28)
+      const extraLen = buf.readUInt16LE(p + 30)
+      const commentLen = buf.readUInt16LE(p + 32)
+      const localOffset = buf.readUInt32LE(p + 42)
+      const name = buf.slice(p + 46, p + 46 + nameLen).toString('utf8')
+      p += 46 + nameLen + extraLen + commentLen
+
+      const target = path.resolve(root, name)
+      if (!target.startsWith(root + path.sep) && target !== root) continue // zip-slip guard
+      if (name.endsWith('/')) {
+        fs.mkdirSync(target, { recursive: true })
+        continue
+      }
+      const lNameLen = buf.readUInt16LE(localOffset + 26)
+      const lExtraLen = buf.readUInt16LE(localOffset + 28)
+      const dataStart = localOffset + 30 + lNameLen + lExtraLen
+      const data = buf.slice(dataStart, dataStart + compSize)
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      if (method === 0) fs.writeFileSync(target, data)
+      else if (method === 8) fs.writeFileSync(target, zlib.inflateRawSync(data))
+      else throw new Error('unsupported zip compression ' + method)
+    }
+  }
+
+  // tiny protobuf reader for the CRX3 header
+  function readProto (buf) {
+    const fields = []
+    let i = 0
+    const varint = function () {
+      let result = 0
+      let shift = 0
+      let b
+      do {
+        b = buf[i++]
+        result += (b & 0x7f) * Math.pow(2, shift)
+        shift += 7
+      } while (b & 0x80)
+      return result
+    }
+    while (i < buf.length) {
+      const key = varint()
+      const field = Math.floor(key / 8)
+      const type = key & 7
+      if (type === 2) {
+        const len = varint()
+        fields.push({ field, value: buf.slice(i, i + len) })
+        i += len
+      } else if (type === 0) {
+        fields.push({ field, value: varint() })
+      } else {
+        break
+      }
+    }
+    return fields
+  }
+
+  function idFromKey (der) {
+    const hex = crypto.createHash('sha256').update(der).digest('hex').slice(0, 32)
+    return hex.split('').map(c => String.fromCharCode(97 + parseInt(c, 16))).join('')
+  }
+
+  // returns { zip, publicKey } from a .crx file
+  function parseCrx (buf, expectedId) {
+    if (buf.toString('latin1', 0, 4) !== 'Cr24') {
+      return { zip: buf, publicKey: null } // already a zip
+    }
+    const version = buf.readUInt32LE(4)
+    if (version === 2) {
+      const keyLen = buf.readUInt32LE(8)
+      const sigLen = buf.readUInt32LE(12)
+      return { zip: buf.slice(16 + keyLen + sigLen), publicKey: buf.slice(16, 16 + keyLen) }
+    }
+    const headerLen = buf.readUInt32LE(8)
+    const header = buf.slice(12, 12 + headerLen)
+    let publicKey = null
+    readProto(header).filter(f => f.field === 2 || f.field === 3).forEach(function (proof) {
+      const key = readProto(proof.value).find(f => f.field === 1)
+      if (key && (!expectedId || idFromKey(key.value) === expectedId)) publicKey = key.value
+    })
+    return { zip: buf.slice(12 + headerLen), publicKey }
+  }
+
+  function localizedName (dir, manifest) {
+    let name = manifest.name || ''
+    const m = name.match(/^__MSG_(.+)__$/)
+    if (m) {
+      const locales = [app.getLocale().replace('-', '_'), app.getLocale().split('-')[0], manifest.default_locale, 'en']
+      for (const loc of locales) {
+        try {
+          const msgs = JSON.parse(fs.readFileSync(path.join(dir, '_locales', loc, 'messages.json'), 'utf8'))
+          const key = Object.keys(msgs).find(k => k.toLowerCase() === m[1].toLowerCase())
+          if (key) return msgs[key].message
+        } catch (e) {}
+      }
+    }
+    return name
+  }
+
+  function extensionInfo (ext) {
+    const manifest = ext.manifest || {}
+    const action = manifest.action || manifest.browser_action || manifest.page_action || {}
+    let icon = null
+    const icons = Object.assign({}, manifest.icons || {}, typeof action.default_icon === 'object' ? action.default_icon : {})
+    const sizes = Object.keys(icons).map(Number).sort((a, b) => b - a)
+    const iconPath = sizes.length ? icons[sizes.find(s => s <= 64) || sizes[sizes.length - 1]] : (typeof action.default_icon === 'string' ? action.default_icon : null)
+    if (iconPath) {
+      try {
+        const file = path.join(ext.path, iconPath.replace(/^\//, ''))
+        icon = 'data:image/png;base64,' + fs.readFileSync(file).toString('base64')
+      } catch (e) {}
+    }
+    return {
+      id: ext.id,
+      name: localizedName(ext.path, manifest),
+      version: ext.version,
+      icon,
+      popup: action.default_popup ? 'chrome-extension://' + ext.id + '/' + action.default_popup.replace(/^\//, '') : null,
+      options: (manifest.options_ui && manifest.options_ui.page) || manifest.options_page
+        ? 'chrome-extension://' + ext.id + '/' + ((manifest.options_ui && manifest.options_ui.page) || manifest.options_page).replace(/^\//, '')
+        : null
+    }
+  }
+
+  async function loadExtensionDir (dir) {
+    return extApi().loadExtension(dir, { allowFileAccess: true })
+  }
+
+  async function loadExtensions () {
+    const cfg = settings.get('plusExtensions') || {}
+    if (cfg.enabled === false) return
+    try { fs.mkdirSync(extensionsDir, { recursive: true }) } catch (e) {}
+    let dirs = []
+    try {
+      dirs = fs.readdirSync(extensionsDir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => path.join(extensionsDir, d.name))
+    } catch (e) {}
+    for (const dir of dirs) {
+      if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue
+      try {
+        await loadExtensionDir(dir)
+      } catch (e) {
+        console.warn('failed to load extension', dir, e)
+      }
+    }
+  }
+
+  app.once('ready', loadExtensions)
+
+  ipc.on('plusOpenExtensionsFolder', function () {
+    try { fs.mkdirSync(extensionsDir, { recursive: true }) } catch (e) {}
+    shell.openPath(extensionsDir)
+  })
+
+  ipc.handle('plusListExtensions', function () {
+    try {
+      return extApi().getAllExtensions().map(extensionInfo)
+    } catch (e) {
+      return []
+    }
+  })
+
+  ipc.handle('plusInstallFromStore', (e, id) => installFromStore(id))
+
+  async function installFromStore (id) {
+    if (!/^[a-p]{32}$/.test(id)) return { ok: false, error: 'Not a Chrome Web Store extension ID' }
+    try {
+      const url = 'https://clients2.google.com/service/update2/crx?response=redirect&prodversion=' + process.versions.chrome +
+        '&acceptformat=crx2,crx3&x=id%3D' + id + '%26installsource%3Dondemand%26uc'
+      const res = await net.fetch(url, { redirect: 'follow' })
+      if (!res.ok) throw new Error('download failed (HTTP ' + res.status + ')')
+      const buf = Buffer.from(await res.arrayBuffer())
+      if (buf.length < 100) throw new Error('the store returned nothing — the extension may not be available')
+      const { zip, publicKey } = parseCrx(buf, id)
+
+      const dir = path.join(extensionsDir, id)
+      // unload & replace an older version
+      try { extApi().removeExtension(id) } catch (err) {}
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      unzipTo(zip, dir)
+
+      // keep the same ID as in Chrome by putting the store's public key in the manifest
+      const manifestPath = path.join(dir, 'manifest.json')
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^﻿/, ''))
+      if (publicKey && !manifest.key) {
+        manifest.key = publicKey.toString('base64')
+        fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+      }
+      // remove Chrome's verified-contents folder; Electron doesn't use it
+      fs.rmSync(path.join(dir, '_metadata'), { recursive: true, force: true })
+
+      const ext = await loadExtensionDir(dir)
+      const info = extensionInfo(ext)
+      return { ok: true, extension: info, warning: manifest.manifest_version === 3 && (manifest.permissions || []).some(p => /declarativeNetRequest/.test(p)) ? 'This extension uses declarativeNetRequest, which Electron only partly supports — blocking may not work.' : null }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
+  }
+
+  ipc.handle('plusRemoveExtension', function (e, id) {
+    try {
+      const ext = extApi().getExtension(id)
+      extApi().removeExtension(id)
+      if (ext && ext.path && path.resolve(ext.path).startsWith(path.resolve(extensionsDir))) {
+        fs.rmSync(ext.path, { recursive: true, force: true })
+      }
+      return true
+    } catch (err) {
+      return false
+    }
+  })
+
+  // extension toolbar popups open in a small frameless window under the button
+  let extPopup = null
+  ipc.on('plusOpenExtensionPopup', function (e, data) {
+    const win = senderWindow(e)
+    if (!win) return
+    if (extPopup && !extPopup.isDestroyed()) extPopup.close()
+    const bounds = win.getContentBounds()
+    extPopup = new BrowserWindow({
+      parent: win,
+      x: Math.round(bounds.x + data.x - 380),
+      y: Math.round(bounds.y + data.y),
+      width: 380,
+      height: 480,
+      frame: false,
+      resizable: false,
+      show: false,
+      roundedCorners: true,
+      skipTaskbar: true,
+      webPreferences: {
+        session: session.fromPartition('persist:webcontent'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+    const popup = extPopup
+    popup.loadURL(data.url)
+    popup.webContents.on('did-finish-load', async function () {
+      try {
+        const size = await popup.webContents.executeJavaScript('[Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0), Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)]')
+        const w = Math.min(800, Math.max(200, size[0]))
+        const h = Math.min(600, Math.max(80, size[1]))
+        popup.setBounds({ x: Math.round(bounds.x + data.x - w), y: Math.round(bounds.y + data.y), width: w, height: h })
+      } catch (err) {}
+      if (!popup.isDestroyed()) popup.show()
+    })
+    popup.on('blur', function () {
+      if (!popup.isDestroyed()) popup.close()
+    })
+  })
+
+  /* ---------- sync: everything in one .minsync file ---------- */
+
+  const SYNC_FILE_NAME = 'Min Sync.minsync'
+  const userData = app.getPath('userData')
+
+  function walkFiles (dir, base, out, limitBytes) {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch (e) { return }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      const rel = path.posix.join(base, entry.name)
+      if (entry.isDirectory()) {
+        walkFiles(full, rel, out, limitBytes)
+      } else {
+        const size = fs.statSync(full).size
+        if (size <= limitBytes) out[rel] = fs.readFileSync(full).toString('base64')
+      }
+    }
+  }
+
+  function readJSON (file, fallback) {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { return fallback }
+  }
+
+  function syncFolderPath () {
+    const cfg = settings.get('plusSync') || {}
+    return cfg.folder ? path.join(cfg.folder, SYNC_FILE_NAME) : null
+  }
+
+  ipc.handle('plusSyncExport', async function (e, data) {
+    // data: { target: 'dialog' | 'folder', places, deviceId, deviceName, includeMedia }
+    let target
+    if (data.target === 'folder') {
+      target = syncFolderPath()
+      if (!target) return { ok: false, error: 'No sync folder set' }
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+    } else {
+      const win = senderWindow(e)
+      const result = await dialog.showSaveDialog(win || undefined, {
+        defaultPath: path.join(app.getPath('downloads'), SYNC_FILE_NAME),
+        filters: [{ name: 'Min sync file', extensions: ['minsync'] }]
+      })
+      if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
+      target = result.filePath
+    }
+
+    const files = {}
+    // start page background
+    try {
+      fs.readdirSync(userData).filter(f => f.startsWith('plusNtpMedia')).forEach(function (f) {
+        const full = path.join(userData, f)
+        if (data.includeMedia !== false && fs.statSync(full).size < 300 * 1024 * 1024) files[f] = fs.readFileSync(full).toString('base64')
+      })
+    } catch (err) {}
+    walkFiles(path.join(userData, 'userscripts'), 'userscripts', files, 20 * 1024 * 1024)
+
+    // store extensions are reinstalled from the store on the other side; unpacked ones are copied
+    const storeExtensions = []
+    try {
+      fs.readdirSync(extensionsDir, { withFileTypes: true }).filter(d => d.isDirectory()).forEach(function (d) {
+        const manifest = readJSON(path.join(extensionsDir, d.name, 'manifest.json'), {})
+        if (/^[a-p]{32}$/.test(d.name) && manifest.key) {
+          storeExtensions.push(d.name)
+        } else {
+          walkFiles(path.join(extensionsDir, d.name), 'extensions/' + d.name, files, 50 * 1024 * 1024)
+        }
+      })
+    } catch (err) {}
+
+    const bundle = {
+      format: 'minplus-sync',
+      version: 1,
+      createdAt: Date.now(),
+      deviceId: data.deviceId,
+      deviceName: data.deviceName,
+      settings: readJSON(path.join(userData, 'settings.json'), {}),
+      session: readJSON(path.join(userData, 'sessionRestore.json'), null),
+      places: data.places || [],
+      storeExtensions,
+      files
+    }
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify(bundle)), { level: 6 })
+    // write atomically so a sync client never picks up half a file
+    fs.writeFileSync(target + '.tmp', gz)
+    fs.renameSync(target + '.tmp', target)
+    return { ok: true, path: target, bytes: gz.length }
+  })
+
+  ipc.handle('plusSyncPeek', function () {
+    // tells the UI whether the sync folder has a file from another device
+    const target = syncFolderPath()
+    if (!target || !fs.existsSync(target)) return null
+    try {
+      const bundle = JSON.parse(zlib.gunzipSync(fs.readFileSync(target)).toString('utf8'))
+      return { createdAt: bundle.createdAt, deviceId: bundle.deviceId, deviceName: bundle.deviceName }
+    } catch (err) {
+      return null
+    }
+  })
+
+  ipc.handle('plusSyncImport', async function (e, data) {
+    // data: { source: 'dialog' | 'folder' }
+    let source
+    if (data.source === 'folder') {
+      source = syncFolderPath()
+      if (!source || !fs.existsSync(source)) return { ok: false, error: 'No sync file in the folder yet' }
+    } else {
+      const win = senderWindow(e)
+      const result = await dialog.showOpenDialog(win || undefined, {
+        properties: ['openFile'],
+        filters: [{ name: 'Min sync file', extensions: ['minsync'] }]
+      })
+      if (result.canceled || !result.filePaths[0]) return { ok: false, cancelled: true }
+      source = result.filePaths[0]
+    }
+    let bundle
+    try {
+      bundle = JSON.parse(zlib.gunzipSync(fs.readFileSync(source)).toString('utf8'))
+    } catch (err) {
+      return { ok: false, error: 'That isn\'t a Min sync file' }
+    }
+    if (bundle.format !== 'minplus-sync') return { ok: false, error: 'That isn\'t a Min sync file' }
+
+    // write files (start page media, userscripts, unpacked extensions)
+    const root = path.resolve(userData)
+    let fileCount = 0
+    Object.keys(bundle.files || {}).forEach(function (rel) {
+      const target = path.resolve(root, rel)
+      if (!target.startsWith(root + path.sep)) return
+      if (!/^(plusNtpMedia[^/]*|userscripts\/.+|extensions\/.+)$/.test(rel)) return
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      fs.writeFileSync(target, Buffer.from(bundle.files[rel], 'base64'))
+      fileCount++
+    })
+
+    // load unpacked extensions that came with it, reinstall store ones we don't have
+    const installed = new Set(extApi().getAllExtensions().map(x => x.id))
+    let extCount = 0
+    const unpacked = new Set(Object.keys(bundle.files || {}).filter(r => r.startsWith('extensions/')).map(r => r.split('/')[1]))
+    for (const dirName of unpacked) {
+      try { await loadExtensionDir(path.join(extensionsDir, dirName)); extCount++ } catch (err) {}
+    }
+    for (const id of bundle.storeExtensions || []) {
+      if (!installed.has(id)) {
+        const r = await installFromStore(id)
+        if (r.ok) extCount++
+      }
+    }
+
+    return {
+      ok: true,
+      meta: { createdAt: bundle.createdAt, deviceId: bundle.deviceId, deviceName: bundle.deviceName, path: source },
+      settings: bundle.settings || {},
+      session: bundle.session,
+      places: bundle.places || [],
+      fileCount,
+      extCount
+    }
+  })
+
+  /* ---------- split view ---------- */
+
+  ipc.on('plusSplitView', function (e, data) {
+    // data: { a, b, boundsA, boundsB } to show two tabs side by side, or null to end it
+    const win = senderWindow(e)
+    if (!win) return
+    const contentView = win.getContentView()
+    const state = windows.getState(win)
+    const previous = state.plusSplit || []
+    state.plusSplit = data ? [data.a, data.b] : null
+
+    // whatever was part of the old split but isn't selected any more goes away
+    previous.forEach(function (id) {
+      if (viewMap[id] && id !== state.selectedView && (!state.plusSplit || !state.plusSplit.includes(id))) {
+        try { contentView.removeChildView(viewMap[id]) } catch (err) {}
+      }
+    })
+    if (!data) return
+    // if the page is hidden (search bar, popover open), don't attach anything
+    if (!state.selectedView) return
+    ;[[data.a, data.boundsA], [data.b, data.boundsB]].forEach(function ([id, bounds]) {
+      if (!viewMap[id]) return
+      // attach even if the page hasn't finished its first load yet (a just-woken tab), otherwise its half stays empty
+      if (!contentView.children.includes(viewMap[id])) {
+        contentView.addChildView(viewMap[id])
+      }
+      viewMap[id].setBounds(bounds)
+    })
+  })
+
+  /* ---------- actions for the Min+ app menu that only the main process can do ---------- */
+
+  ipc.on('plusMenuAction', function (e, action) {
+    const win = senderWindow(e)
+    if (!win && action !== 'quit' && action !== 'newWindow') return
+    switch (action) {
+      case 'newWindow':
+        if (isFocusMode) showFocusModeDialog2()
+        else createWindow()
+        break
+      case 'fullscreen':
+        win.setFullScreen(!win.isFullScreen())
+        break
+      case 'focusMode':
+        if (isFocusMode) {
+          isFocusMode = false
+          windows.getAll().forEach(w => sendIPCToWindow(w, 'exitFocusMode'))
+        } else {
+          isFocusMode = true
+          windows.getAll().forEach(w => sendIPCToWindow(w, 'enterFocusMode'))
+          setTimeout(showFocusModeDialog1, 16)
+        }
+        break
+      case 'quit':
+        app.quit()
+        break
+    }
+  })
+
+  /* ---------- one language everywhere ----------
+     Chromium's navigator.language (used by the browser UI) and app.getLocale() (used by the native menus)
+     can disagree on Windows, which gave a half-English, half-Turkish browser. The UI tells us its language
+     and the native menus follow it. */
+
+  ipc.on('plusUILanguage', function (e, lang) {
+    if (!lang || lang === userLanguage) return
+    userLanguage = lang
+    try {
+      mainMenu = buildAppMenu()
+      Menu.setApplicationMenu(mainMenu)
+      secondaryMenu = null
+    } catch (err) {}
+  })
+
+  /* ---------- Windows: keep the "Min" browser registration pointing at this exe ----------
+     Min only registers itself (http/https/.html handler) when its installer runs. The zip build never did,
+     so links from other apps went to a stale path and Windows said "link couldn't be opened".
+     Re-registering on every start is cheap (current user only, no admin) and follows the folder if it moves. */
+
+  function registerWithWindows () {
+    if (process.platform !== 'win32' || !app.isPackaged) return Promise.resolve(false)
+    return registryInstaller.install().then(() => true).catch(err => {
+      console.warn('could not register with Windows', err)
+      return false
+    })
+  }
+
+  app.once('ready', function () {
+    setTimeout(registerWithWindows, 3000)
+  })
+
+  ipc.on('plusMakeDefaultBrowser', async function () {
+    await registerWithWindows()
+    // Windows doesn't let apps set themselves as default; this opens the right settings page
+    shell.openExternal('ms-settings:defaultapps?registeredAppUser=Min').catch(() => shell.openExternal('ms-settings:defaultapps'))
+  })
+
+  /* ---------- misc ---------- */
+
+  ipc.handle('plusShowVideoDialog', async function (e) {
+    const win = senderWindow(e)
+    const result = await dialog.showOpenDialog(win || undefined, {
+      properties: ['openFile'],
+      filters: [{ name: 'Images & videos', extensions: ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'] }]
+    })
+    return result.canceled ? null : result.filePaths[0]
+  })
+
+  ipc.handle('plusPickFile', async function (e, filters) {
+    const win = senderWindow(e) || undefined
+    const result = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: filters || [] })
+    return result.canceled ? null : result.filePaths[0]
+  })
+})()

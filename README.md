@@ -1,3 +1,9 @@
+# Min+
+
+A modded build of Min with a customizable start page, a built-in video/audio downloader (TurboDL), Chrome Web Store installs, one-file sync, split view and more. See [MINPLUS.md](MINPLUS.md) for features and shortcuts, and the Releases page for the Windows build.
+
+---
+
 # Min
 
 Min is a fast, minimal browser that protects your privacy. It includes an interface designed to minimize distractions, and features such as:

@@ -277,18 +277,29 @@ function destroyAllViews () {
 
 function setView (id, senderContents) {
   const win = windows.windowFromContents(senderContents).win
+  const state = windows.getState(win)
+  const contentView = win.getContentView()
 
   // changing views can cause flickering, so we only want to call it if the view is actually changing
   // see https://github.com/minbrowser/min/issues/1966
-  if (windows.getState(win).selectedView !== viewMap[id]) {
-    //remove all prior views
-    win.getContentView().children.slice(1).forEach(child => win.getContentView().removeChildView(child))
+  // (Min+: this compared the id to a view object, so it was always true and every switch removed and re-added the page)
+  if (state.selectedView !== id || !contentView.children.includes(viewMap[id])) {
+    // Min+: in split view both halves stay attached, so clicking into the other half doesn't reload/flicker
+    const keep = (state.plusSplit && state.plusSplit.includes(id)) ? state.plusSplit : [id]
+    contentView.children.slice(1).forEach(function (child) {
+      const childId = Object.keys(viewMap).find(k => viewMap[k] === child)
+      if (!keep.includes(childId)) {
+        contentView.removeChildView(child)
+      }
+    })
     if (viewStateMap[id].loadedInitialURL) {
-      win.getContentView().addChildView(viewMap[id])
+      if (!contentView.children.includes(viewMap[id])) {
+        contentView.addChildView(viewMap[id])
+      }
     } else {
-      win.getContentView().removeChildView(viewMap[id])
+      contentView.removeChildView(viewMap[id])
     }
-    windows.getState(win).selectedView = id
+    state.selectedView = id
   }
 }
 
@@ -312,10 +323,17 @@ function focusView (id) {
 
 function hideCurrentView (senderContents) {
   const win = windows.windowFromContents(senderContents).win
-  const currentId = windows.getState(win).selectedView
+  const state = windows.getState(win)
+  const currentId = state.selectedView
+  // Min+: hide both halves of a split view (the split itself stays, and comes back with the next setView)
+  ;(state.plusSplit || []).forEach(function (splitId) {
+    if (viewMap[splitId] && splitId !== currentId) {
+      try { win.getContentView().removeChildView(viewMap[splitId]) } catch (e) {}
+    }
+  })
   if (currentId) {
     win.getContentView().removeChildView(viewMap[currentId])
-    windows.getState(win).selectedView = null
+    state.selectedView = null
     if (win.isFocused()) {
       getWindowWebContents(win).focus()
     }

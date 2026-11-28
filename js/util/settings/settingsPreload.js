@@ -7,6 +7,11 @@ window.addEventListener('message', function (e) {
     ipc.send('getSettingsData')
   }
 
+  // Min+: buttons on the settings page (sync export/import…)
+  if (e.data && e.data.message && e.data.message === 'plusAction' && window.location.toString().startsWith('min://app/pages/settings')) {
+    ipc.send('plusAction', { action: e.data.action })
+  }
+
   if (e.data && e.data.message && e.data.message === 'setSetting') {
     ipc.send('setSetting', { key: e.data.key, value: e.data.value })
   }

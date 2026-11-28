@@ -35,7 +35,10 @@ setTimeout(function () {
 ipc.on('getContextMenuData', function (event, data) {
   // check for video element to show picture-in-picture menu
   var hasVideo = Array.from(document.elementsFromPoint(data.x, data.y)).some(el => el.tagName === 'VIDEO')
-  ipc.send('contextMenuData', { hasVideo })
+  // Min+: the shareable URL of the video/post under the cursor (TikTok feed, Instagram, X, YouTube grids…)
+  var mediaURL = null
+  try { mediaURL = window.plusFindMediaURL ? window.plusFindMediaURL(data.x, data.y) : null } catch (e) {}
+  ipc.send('contextMenuData', { hasVideo, mediaURL })
 })
 
 ipc.on('enterPictureInPicture', function (event, data) {

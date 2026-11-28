@@ -107,8 +107,11 @@ function sendIPCToWindow (window, action, data) {
     // immediately after a did-finish-load event, isLoading can still be true,
     // so wait a bit to confirm that the page is really loading
     setTimeout(function() {
+      // Min+: the window may have been closed in the meantime
+      if (window.isDestroyed()) return
       if (getWindowWebContents(window).isLoadingMainFrame()) {
         getWindowWebContents(window).once('did-finish-load', function () {
+          if (window.isDestroyed()) return
           getWindowWebContents(window).send(action, data || {})
         })
       } else {
@@ -237,6 +240,7 @@ function createWindowWithBounds (bounds, customArgs) {
     newWin.maximize()
 
     mainView.webContents.once('did-finish-load', function () {
+      if (newWin.isDestroyed()) return
       sendIPCToWindow(newWin, 'maximize')
     })
   }
@@ -248,17 +252,20 @@ function createWindowWithBounds (bounds, customArgs) {
 
   // sometimes getContentBounds doesn't provide correct bounds until after the window has finished loading
   mainView.webContents.once('did-finish-load', function () {
+    // Min+: the window can be closed before its page finishes loading ("Object has been destroyed")
+    if (newWin.isDestroyed()) return
     const winBounds = newWin.getContentBounds()
     mainView.setBounds({x: 0, y: 0, width: winBounds.width, height: winBounds.height})
   })
 
   mainView.webContents.ipc.on('set-window-title', function(e, title) {
-    newWin.title = title
+    if (!newWin.isDestroyed()) newWin.title = title
   })
 
   newWin.on('resize', function () {
     // The result of getContentBounds doesn't update until the next tick
     setTimeout(function () {
+      if (newWin.isDestroyed()) return
       const winBounds = newWin.getContentBounds()
       mainView.setBounds({x: 0, y: 0, width: winBounds.width, height: winBounds.height})
     }, 0)
