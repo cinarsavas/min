@@ -13,13 +13,21 @@
     } catch (e) { return null }
   }
 
+  // the checker only runs on pages that actually got segments (it used to tick in every tab, every 300 ms)
+  var sponsorTimer = null
   ipc.on('plusSponsorSegments', function (e, data) {
     sponsor.videoID = data.videoID
     sponsor.segments = data.segments || []
     sponsor.skipped = {}
+    if (sponsor.segments.length && !sponsorTimer) {
+      sponsorTimer = setInterval(checkSponsor, 300)
+    } else if (!sponsor.segments.length && sponsorTimer) {
+      clearInterval(sponsorTimer)
+      sponsorTimer = null
+    }
   })
 
-  setInterval(function () {
+  function checkSponsor () {
     if (!sponsor.segments.length || currentVideoID() !== sponsor.videoID) return
     var video = document.querySelector('video.html5-main-video') || document.querySelector('video')
     if (!video || video.paused) return
@@ -35,7 +43,7 @@
       // allow re-skipping if the user seeks back before the segment
       if (t < s.start - 1) sponsor.skipped[i] = false
     }
-  }, 300)
+  }
 
   /* ---------- find the video/post the user means ---------- */
 
@@ -53,7 +61,7 @@
 
   function mediaURLFrom (start) {
     var el = start
-    for (var depth = 0; el && depth < 16; depth++, el = el.parentElement) {
+    for (var depth = 0; el && depth < 10; depth++, el = el.parentElement) {
       if (el.tagName === 'A' && MEDIA_LINK.test(el.href)) return el.href
       if (/tiktok\.com$/.test(location.hostname)) {
         var id = tiktokIdIn(el)

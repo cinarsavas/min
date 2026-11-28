@@ -30,9 +30,8 @@ const sync = {
   busy: false,
 
   collectPlaces: async function (includeHistory) {
-    const all = await places.getAllItems()
+    const all = includeHistory ? await places.getAllItemsLight() : await places.getBookmarksLight()
     return all
-      .filter(p => p.isBookmarked || includeHistory)
       .map(p => ({
         url: p.url,
         title: p.title,
@@ -94,7 +93,7 @@ const sync = {
 
       // bookmarks & history: merge, never delete
       const existing = {}
-      ;(await places.getAllItems()).forEach(p => { existing[p.url] = p })
+      ;(await places.getAllItemsLight()).forEach(p => { existing[p.url] = p })
       let bookmarks = 0
       let history = 0
       for (const item of result.places) {
@@ -172,7 +171,24 @@ const sync = {
     if (remote && remote.deviceId !== cfg.deviceId && remote.createdAt > cfg.lastImport) {
       await sync.import('folder', true)
     }
-    await sync.export('folder', true)
+    // only re-pack when something actually changed
+    const signature = await sync.signature()
+    if (signature === sync.lastSignature && remote && remote.deviceId === cfg.deviceId) return
+    const result = await sync.export('folder', true)
+    if (result && result.ok) sync.lastSignature = signature
+  },
+
+  lastSignature: null,
+  signature: async function () {
+    const items = await places.getBookmarksLight()
+    let latest = 0
+    items.forEach(i => { if (i.lastVisit > latest) latest = i.lastVisit })
+    // (plusSync itself changes on every export, so it's left out)
+    const s = JSON.stringify(Object.assign({}, settings.list || {}, { plusSync: null }))
+    let hash = 0
+    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0
+    const tabCount = tasks.getLength() + ':' + tasks.map(t => t.tabs.count()).join(',')
+    return [items.length, latest, hash, tabCount].join('|')
   },
 
   initialize: function () {
@@ -189,6 +205,7 @@ const sync = {
       }
       if (action === 'openExtensionsFolder') ipc.send('plusOpenExtensionsFolder')
       if (action === 'makeDefaultBrowser') ipc.send('plusMakeDefaultBrowser')
+      if (action === 'showErrorLog') ipc.send('plusShowErrorLog')
     })
 
     syncConfig()

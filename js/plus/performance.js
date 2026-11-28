@@ -193,7 +193,27 @@ const perf = {
     }
   },
 
+  /* pages in other tasks you haven't looked at for a while (Min kept them all loaded forever) */
+  unloadOtherTasks: function () {
+    const mem = config.get('plusMemory')
+    if (mem.unloadOtherTasks === false) return
+    const limit = (mem.otherTasksMinutes || 30) * 60 * 1000
+    const current = tasks.getSelected()
+    tasks.forEach(function (task) {
+      if (task === current) return
+      task.tabs.forEach(function (tab) {
+        if (!tab.hasWebContents || (tab.hasAudio && !tab.muted)) return
+        if (Date.now() - (tab.lastActivity || 0) >= limit) {
+          require('webviews.js').destroy(tab.id)
+          task.tabs.update(tab.id, { plusAsleep: true })
+        }
+      })
+    })
+  },
+
   initialize: function () {
+    setInterval(perf.unloadOtherTasks, 2 * 60 * 1000)
+
     config.listen('plusTabSleep', function (cfg) {
       perf.setupSleeping(cfg)
       perf.setupMeter(cfg)

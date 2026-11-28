@@ -231,7 +231,9 @@ const newTabPage = {
   },
   save: function (changes) {
     newTabPage.config = Object.assign({}, newTabPage.config, changes)
-    settings.set('plusNtp', newTabPage.config)
+    // dragging a slider fires dozens of changes a second; write the settings file once it settles
+    clearTimeout(newTabPage.saveTimer)
+    newTabPage.saveTimer = setTimeout(() => settings.set('plusNtp', newTabPage.config), 300)
   },
   isVisible: function () {
     return document.body.classList.contains('is-ntp') && document.visibilityState === 'visible' && !document.body.classList.contains('plus-game-mode')
@@ -652,7 +654,7 @@ const newTabPage = {
     if (!c.showBookmarks) return
     let items = []
     try {
-      items = (await require('places/places.js').getAllItems()).filter(i => i.isBookmarked)
+      items = await require('places/places.js').getBookmarksLight()
     } catch (e) {
       console.warn('could not load bookmarks', e)
     }

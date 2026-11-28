@@ -276,6 +276,10 @@ function destroyAllViews () {
 }
 
 function setView (id, senderContents) {
+  // Min+: the tab may have been closed between the request and now
+  if (!viewMap[id] || !viewStateMap[id]) {
+    return
+  }
   const win = windows.windowFromContents(senderContents).win
   const state = windows.getState(win)
   const contentView = win.getContentView()

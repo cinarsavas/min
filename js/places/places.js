@@ -94,6 +94,13 @@ const places = {
       action: 'deleteAllHistory'
     })
   },
+  // Min+: without the stored page text
+  getBookmarksLight: function () {
+    return places.invokeWithPromise({ action: 'getBookmarksLight' })
+  },
+  getAllItemsLight: function () {
+    return places.invokeWithPromise({ action: 'getAllPlacesLight' })
+  },
   searchPlaces: function (text, options) {
     return places.invokeWithPromise({
       action: 'searchPlaces',

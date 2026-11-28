@@ -167,6 +167,14 @@ require('sessionRestore.js').initialize()
 require('bookmarkConverter.js').initialize()
 require('newTabPage.js').initialize()
 
+// Min+: UI errors go to %APPDATA%\Min\minplus-errors.log (Settings → Min+ → Open error log)
+;(function () {
+  let sent = 0
+  const report = text => { if (sent++ < 30) ipc.send('plusLogError', text) }
+  window.addEventListener('error', e => report((e.error && e.error.stack) || e.message))
+  window.addEventListener('unhandledrejection', e => report((e.reason && e.reason.stack) || String(e.reason)))
+})()
+
 // Min+ features
 require('plus/animations.js').initialize()
 require('plus/layout.js').initialize()

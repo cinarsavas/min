@@ -3,7 +3,7 @@
 ;(function () {
   const DEFAULTS = {
     plusTabSleep: { enabled: false, minutes: 15, keepAudible: true, ramMeter: false },
-    plusMemory: { lowMemory: false },
+    plusMemory: { lowMemory: false, unloadOtherTasks: true, otherTasksMinutes: 30 },
     plusDefaultBrowser: {},
     plusGameMode: { enabled: false, sleepTabs: true, keepAudible: true },
     plusDpi: { enabled: false, exePath: '', args: '', port: 1080, mode: 'list', sites: 'discord.com\ndiscord.gg\ndiscordapp.com\ndiscordapp.net\ndiscord.media\ndiscordcdn.com' },
@@ -28,6 +28,15 @@
       ]
     },
     {
+      title: 'Problems',
+      icon: 'carbon:warning',
+      key: 'plusDefaultBrowser',
+      desc: 'Errors and crashes are written to a log instead of popping up. If something breaks, send this file.',
+      fields: [
+        { name: '_log', type: 'button', label: 'Open error log', action: 'showErrorLog', icon: 'carbon:document' }
+      ]
+    },
+    {
       title: 'Sync',
       icon: 'carbon:cloud',
       key: 'plusSync',
@@ -49,10 +58,11 @@
       title: 'Low memory mode',
       icon: 'carbon:chip',
       key: 'plusMemory',
-      restart: true,
       desc: 'Most of Min\'s memory is the websites themselves: every site and every embedded frame (ads, YouTube players, TikTok) gets its own process. This lets tabs of the same site share a process and turns off Chromium\'s spare process. Uses noticeably less RAM, at the cost of some isolation between sites. Restart Min after changing it.',
       fields: [
-        { name: 'lowMemory', type: 'toggle', label: 'Use less memory' }
+        { name: 'lowMemory', type: 'toggle', label: 'Use less memory (share processes, restart needed)' },
+        { name: 'unloadOtherTasks', type: 'toggle', label: 'Unload pages in other tasks you haven\'t used for a while' },
+        { name: 'otherTasksMinutes', type: 'number', label: 'After this many minutes', min: 5, max: 600, dep: 'unloadOtherTasks' }
       ]
     },
     {

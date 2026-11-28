@@ -129,6 +129,21 @@ function handleRequest (data, cb) {
     }
   }
 
+  // Min+: lightweight lists without the stored page text (the full cache can be hundreds of MB)
+  if (action === 'getBookmarksLight' || action === 'getAllPlacesLight') {
+    const onlyBookmarks = action === 'getBookmarksLight'
+    const out = []
+    for (let i = 0; i < historyInMemoryCache.length; i++) {
+      const item = historyInMemoryCache[i]
+      if (onlyBookmarks && !item.isBookmarked) continue
+      out.push({ url: item.url, title: item.title, visitCount: item.visitCount, lastVisit: item.lastVisit, isBookmarked: item.isBookmarked, tags: item.tags, metadata: item.metadata, customTitle: item.customTitle })
+    }
+    cb({
+      result: out,
+      callbackId: callbackId
+    })
+  }
+
   if (action === 'getAllPlaces') {
     cb({
       result: historyInMemoryCache,

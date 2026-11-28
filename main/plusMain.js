@@ -4,6 +4,62 @@
   const childProcess = require('child_process')
   const os = require('os')
 
+  /* ---------- crash handling: log instead of error dialogs, recover the window ---------- */
+
+  function errorLogPath () {
+    return path.join(app.getPath('userData'), 'minplus-errors.log')
+  }
+  function logError (kind, detail) {
+    try {
+      const file = errorLogPath()
+      // keep the log small
+      try { if (fs.statSync(file).size > 1024 * 1024) fs.writeFileSync(file, '') } catch (e) {}
+      fs.appendFileSync(file, new Date().toISOString() + ' [' + kind + '] ' + String(detail).slice(0, 4000) + '\n')
+    } catch (e) {}
+  }
+  global.plusLogError = logError
+
+  // Electron shows a dialog for every uncaught main-process error but keeps running anyway;
+  // write it to a log instead so one bad callback doesn't interrupt you
+  process.on('uncaughtException', function (err) {
+    console.error(err)
+    logError('main', err && err.stack ? err.stack : err)
+  })
+  process.on('unhandledRejection', function (reason) {
+    logError('main-promise', reason && reason.stack ? reason.stack : reason)
+  })
+
+  app.on('render-process-gone', function (e, contents, details) {
+    let url = ''
+    try { url = contents.getURL() } catch (err) {}
+    logError('renderer-gone', details.reason + ' (exit ' + details.exitCode + ') ' + url)
+    if (details.reason === 'clean-exit') return
+    // if a browser window's own page died (it can share a process with min:// pages), bring it back
+    setTimeout(function () {
+      windows.getAll().forEach(function (win) {
+        try {
+          const ui = getWindowWebContents(win)
+          if (ui && !ui.isDestroyed() && ui.isCrashed()) {
+            logError('recover', 'reloading crashed browser window')
+            ui.reload()
+          }
+        } catch (err) {}
+      })
+    }, 500)
+  })
+  app.on('child-process-gone', function (e, details) {
+    if (details.reason !== 'clean-exit') logError('process-gone', details.type + ' ' + details.reason + ' (exit ' + details.exitCode + ')' + (details.name ? ' ' + details.name : ''))
+  })
+
+  ipc.on('plusLogError', function (e, text) {
+    logError('ui', text)
+  })
+  ipc.on('plusShowErrorLog', function () {
+    const file = errorLogPath()
+    if (!fs.existsSync(file)) fs.writeFileSync(file, '')
+    shell.showItemInFolder(file)
+  })
+
   // the window a message came from, or null if it's gone already
   function senderWindow (e) {
     try {
@@ -708,7 +764,9 @@
     try {
       fs.readdirSync(userData).filter(f => f.startsWith('plusNtpMedia')).forEach(function (f) {
         const full = path.join(userData, f)
-        if (data.includeMedia !== false && fs.statSync(full).size < 300 * 1024 * 1024) files[f] = fs.readFileSync(full).toString('base64')
+        // automatic folder sync skips big videos (re-packing them every few minutes is slow); manual export keeps them
+        const mediaLimit = data.target === 'folder' ? 40 * 1024 * 1024 : 300 * 1024 * 1024
+        if (data.includeMedia !== false && fs.statSync(full).size < mediaLimit) files[f] = fs.readFileSync(full).toString('base64')
       })
     } catch (err) {}
     walkFiles(path.join(userData, 'userscripts'), 'userscripts', files, 20 * 1024 * 1024)
@@ -742,6 +800,10 @@
     // write atomically so a sync client never picks up half a file
     fs.writeFileSync(target + '.tmp', gz)
     fs.renameSync(target + '.tmp', target)
+    // small side file so other PCs can check "is there something new?" without unpacking everything
+    try {
+      fs.writeFileSync(target.replace(/\.minsync$/, '') + '.meta.json', JSON.stringify({ createdAt: bundle.createdAt, deviceId: bundle.deviceId, deviceName: bundle.deviceName }))
+    } catch (err) {}
     return { ok: true, path: target, bytes: gz.length }
   })
 
@@ -749,6 +811,8 @@
     // tells the UI whether the sync folder has a file from another device
     const target = syncFolderPath()
     if (!target || !fs.existsSync(target)) return null
+    const meta = readJSON(target.replace(/\.minsync$/, '') + '.meta.json', null)
+    if (meta && meta.createdAt) return meta
     try {
       const bundle = JSON.parse(zlib.gunzipSync(fs.readFileSync(target)).toString('utf8'))
       return { createdAt: bundle.createdAt, deviceId: bundle.deviceId, deviceName: bundle.deviceName }
