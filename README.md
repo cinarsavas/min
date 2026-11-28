@@ -1,121 +1,116 @@
-# Min+
+<p align="center">
+  <img src="docs/screenshots/banner.jpg" alt="Min+" width="100%">
+</p>
 
-A modded build of Min with a customizable start page, a built-in video/audio downloader (TurboDL), Chrome Web Store installs, one-file sync, split view and more. See [MINPLUS.md](MINPLUS.md) for features and shortcuts, and the Releases page for the Windows build.
+<p align="center">
+  <a href="https://github.com/cinarsavas/min/releases/latest"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp; <a href="#features">Features</a>
+  &nbsp;·&nbsp; <a href="#shortcuts">Shortcuts</a>
+  &nbsp;·&nbsp; <a href="#building">Building</a>
+</p>
+
+**Min+** is [Min](https://github.com/minbrowser/min) — the fast, minimal, privacy-first browser — with the things people kept missing: a start page you can make your own, a built-in video and audio downloader, Chrome Web Store extensions, one-file sync, split view and a proper menu. Everything Min already does (ad blocking, tasks, reader view, full-text history search) is still here, and the extras stay out of your way until you want them.
 
 ---
 
-# Min
+## Features
 
-Min is a fast, minimal browser that protects your privacy. It includes an interface designed to minimize distractions, and features such as:
+### ✨ A start page you can make your own
 
-- Full-text search for visited pages
-- Ad and tracker blocking
-- Automatic reader view
-- Tasks (tab groups)
-- Bookmark tagging
-- Password manager integration
-- Dark theme
+Clock, greeting, shortcuts and your bookmarks over any image or **video** background. Videos pause when the tab isn't visible, so they cost nothing in the background.
 
-Download Min from the [releases page](https://github.com/minbrowser/min/releases), or learn more on the [website](https://minbrowser.org/).
+<img src="docs/screenshots/start-page.jpg" alt="Min+ start page" width="100%">
 
-[![Downloads][DownloadsBadge]][DownloadsUrl]
-[![Discord][DiscordBadge]][DiscordUrl]
+The search box works right on the start page, with suggestions from your history and bookmarks.
 
-Min is made possible by these sponsors:
+<img src="docs/screenshots/search.jpg" alt="Start page search suggestions" width="100%">
 
-| [<img src="https://avatars.githubusercontent.com/u/6592155?v=4" width="40">](https://github.com/blackgwe) | [<img src="https://avatars.githubusercontent.com/u/49724477?v=4" width="40">](https://github.com/rafel-ioli) |[<img src="https://avatars.githubusercontent.com/u/237596?v=4" width="40">](https://github.com/idoru) |     |
-| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |--------------------------------------------------------------------------------------------------------------- | --- |
-| [@blackgwe](https://github.com/blackgwe)                                                                            | [@rafel-ioli](https://github.com/rafel-ioli)                                                                        |[@idoru](https://github.com/idoru)                                                                        ||
+Every part of it is adjustable from the **Customize** panel — background, blur, dim, slow zoom, parallax, particles, vignette, clock style, greeting, shortcuts, bookmarks and more.
 
-[Become a sponsor](https://github.com/sponsors/PalmerAL)
+<img src="docs/screenshots/customize.jpg" alt="Customize panel" width="100%">
 
-## Screenshots
+### ⬇ TurboDL — download video and audio
 
-<img alt="The search bar, showing information from DuckDuckGo" src="http://minbrowser.org/tour/img/searchbar_duckduckgo_answers.png" width="650"/>
+A built-in downloader for YouTube, TikTok, Instagram, X, Twitch, Reddit and [many more sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). Pick a quality or grab just the audio as MP3. Uses yt-dlp and FFmpeg, which Min+ fetches on first use. Open it with **Alt+D**, the button in the tab bar, or right-click a page.
 
-<img alt="The Tasks Overlay" src="http://minbrowser.org/tour/img/tasks.png" width="650"/>
+<img src="docs/screenshots/turbodl.jpg" alt="TurboDL popover" width="100%">
 
-<img alt="Reader View" src="https://user-images.githubusercontent.com/10314059/53312382-67ca7d80-387a-11e9-9ccc-88ac592c9b1c.png" width="650"/>
+Downloads run in a slim tray at the bottom, with progress, speed and time left.
+
+<img src="docs/screenshots/turbodl-progress.jpg" alt="TurboDL downloads in progress" width="100%">
+
+### ◫ Split view
+
+Two tabs side by side in one window. Start it from the ⋮ menu or **Ctrl+Shift+S**, drag the divider to resize, double-click it to reset.
+
+<img src="docs/screenshots/split-view.jpg" alt="Split view" width="100%">
+
+### 🛡 Per-site ad-block shield
+
+Min's blocker, with a shield in the tab bar that shows how much it blocked on the page. One click turns blocking off for a site that breaks, and back on again.
+
+<img src="docs/screenshots/shield.jpg" alt="Ad-block shield" width="100%">
+
+### ⋮ A menu that's actually usable
+
+New tab, private tab, task and window up top, zoom, bookmarks, history, downloads, TurboDL, extensions, quick toggles for split view / vertical tabs / compact mode, and sync. **Alt+M** opens it from the keyboard.
+
+<img src="docs/screenshots/menu.jpg" alt="Min+ menu" width="100%">
+
+### ⇄ Import from your old browser
+
+Min+ finds Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox profiles on your PC and brings over bookmarks and history in one click. (Passwords can't be imported — those browsers encrypt them.)
+
+<img src="docs/screenshots/import.jpg" alt="Import from another browser" width="100%">
+
+### ☁ One-file sync
+
+Export **everything** — bookmarks, history, settings, start page (with its video), open tabs, download history, userscripts and extensions — into a single `.minsync` file, and import it on another PC. Or point Min+ at a folder in OneDrive / Google Drive / Dropbox and every PC using it stays in sync by itself. All of it lives in the normal Preferences page, styled like the rest of Min.
+
+<img src="docs/screenshots/settings.jpg" alt="Sync settings" width="100%">
+
+### And more
+
+- **Chrome Web Store** — open an extension's store page and press *Add to Min*.
+- **Memory saving** — tab sleep, unload tasks you haven't used in a while, free closed tabs' memory right away, an optional low-memory mode, and a RAM meter in the tab bar.
+- **Crash recovery** — if the browser UI crashes it reloads itself, and errors are logged so they can be reported.
+- **Video tools** — picture-in-picture, playback speed, SponsorBlock-style skipping.
+- **Command palette** — **Ctrl+/** (or type `/` in the address bar) to run anything.
+- **Workspaces** — tasks that can keep their own cookies and logins.
+- **Layout** — vertical tabs, compact mode, back/forward and reload buttons, smooth animations.
+- **Game mode** — lowers Min+'s priority and sleeps background tabs while you play.
+- **Open links from other apps** — Min+ registers itself with Windows, and can be made the default browser from Preferences.
+- **English and Turkish** interface for everything Min+ adds.
+
+Most extras are **off by default** — turn on what you want in **Preferences**.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Alt+D` | TurboDL — download the video or audio on this page |
+| `Alt+M` | Open the ⋮ menu |
+| `Ctrl+Shift+S` | Split view with the previous tab |
+| `Ctrl+/` | Command palette |
+| `Ctrl+Shift+G` | Game mode |
+| `Alt+P` | Picture-in-picture |
+| `Alt+.` / `Alt+,` | Play faster / slower |
+| `Alt+/` | Toggle 1× / 2× speed |
+
+All of Min's own shortcuts still work — see the [Min wiki](https://github.com/minbrowser/min/wiki).
 
 ## Installing
 
-You can find prebuilt binaries for Min [here](https://github.com/minbrowser/min/releases). Alternatively, skip to the section below for instructions on how to build Min directly from source.
+Download `Min-Plus-win64.zip` from the [latest release](https://github.com/cinarsavas/min/releases/latest), unzip it anywhere and run `Min.exe`. To open links from other apps in Min+, go to **Preferences → Default browser**.
 
-### Installation on Linux
+## Building
 
-- To install the .deb file, use `sudo dpkg -i /path/to/download`
-- To install the RPM build, use `sudo rpm -i /path/to/download --ignoreos`
-- On Arch Linux install from [AUR](https://aur.archlinux.org/packages/min-browser-bin).
-- On Raspberry Pi, you can install Min from [Pi-Apps](https://github.com/Botspot/pi-apps).
+- Install [Node](https://nodejs.org) and run `npm install`.
+- `npm run start` runs Min+ in development mode (`Alt+Ctrl+R` reloads the UI).
+- `npm run buildWindows` builds the Windows package.
 
-## Getting Started
+The Min+ code lives mostly in `js/plus/`, `main/plusMain.js`, `css/plus.css` and `pages/settings/plus.js`.
 
-* The [wiki](https://github.com/minbrowser/min/wiki) provides an overview of the the features available in Min, a list of available keyboard shortcuts, and answers to some [frequently asked questions](https://github.com/minbrowser/min/wiki/FAQ).
-* Min supports installing userscripts to extend its functionality. See the [userscript documentation](https://github.com/minbrowser/min/wiki/userscripts) for instructions on writing userscripts, as well as a collection of scripts written by the community.
-* If you have questions about using Min, need help getting started with development, or want to talk about what we're working on, join our [Discord server](https://discord.gg/bRpqjJ4).
+## Credits
 
-## Developing
-
-If you want to develop Min:
-
-- Install [Node](https://nodejs.org).
-- Run `npm install` to install dependencies.
-- Start Min in development mode by running `npm run start`.
-- After you make changes, press `alt+ctrl+r` (or `opt+cmd+r` on Mac) to reload the browser UI.
-
-### Building binaries
-
-In order to build Min from source, follow the installation instructions above, then use one of the following commands to create binaries:
-
-- `npm run buildWindows`
-- `npm run buildMacIntel`
-- `npm run buildMacArm`
-- `npm run buildDebian`
-- `npm run buildRaspi` (for 32-bit Raspberry Pi)
-- `npm run buildLinuxArm64` (for 64-bit Raspberry Pi or other ARM Linux)
-- `npm run buildRedhat`
-
-Depending on the platform you are building for, you may need to install additional dependencies:
-
-- If you are building a macOS package, you'll need to install Xcode and the associated command-line tools. You may also need to set your default SDK to macOS 11.0 or higher, which you can do by running `export SDKROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX11.1.sdk`. The exact command will depend on where Xcode is installed and which SDK version you're using.
-- To build on Windows, you'll need to install Visual Studio. Once it's installed, you may also need to run `npm config set msvs_version 2019` (or the appropriate version).
-
-## Contributing to Min
-
-Thanks for taking the time to contribute to Min!
-
-### Getting Help
-
-If you're experiencing a bug or have a suggestion for how to improve Min, please open a [new issue](https://github.com/minbrowser/min/issues/new/choose).
-
-### Contributing Code
-
-- Start by following the development instructions listed above.
-- The wiki has an [overview of Min's architecture](https://github.com/minbrowser/min/wiki/Architecture).
-- Min uses the [Standard](https://github.com/feross/standard) code style; [most editors](https://standardjs.com/#are-there-text-editor-plugins) have plugins available to auto-format your code.
-- If you see something that's missing, or run into any problems, please open an issue!
-
-### Contributing Translations
-
-#### Adding a new language
-
-- Find the language code that goes with your language from [this list](https://source.chromium.org/chromium/chromium/src/+/main:ui/base/l10n/l10n_util.cc;l=68-259) (line 68 - 259).
-- In the `localization/languages` directory, create a new file, and name it "[your language code].json".
-- Open your new file, and copy the contents of the <a href="https://github.com/minbrowser/min/blob/master/localization/languages/en-US.json">localization/languages/en-US.json</a> file into your new file.
-- Change the "identifier" field in the new file to the language code from step 1.
-- Inside the file, replace each English string in the right-hand column with the equivalent translation.
-- (Optional) See your translations live by following the [development instructions](#installing) above. Min will display in the same language as your operating system, so make sure your computer is set to the same language that you're translating.
-- That's it! Make a pull request with your changes.
-
-#### Updating an existing language
-
-- Find the language file for your language in the `localization/languages` directory.
-- Look through the file for any items that have a value of "null", or that have a comment saying "missing translation".
-- For each of these items, look for the item with the same name in the `en-US.json` file.
-- Translate the value from the English file, replace "null" with your translation, and remove the "missing translation" comment.
-- Make a pull request with the updated file.
-
-[DiscordBadge]: https://img.shields.io/discord/764269005195968512.svg?label=Discord&logo=discord&logoColor=white
-[DiscordUrl]: https://discord.gg/bRpqjJ4
-[DownloadsBadge]: https://img.shields.io/github/downloads/minbrowser/min/total.svg
-[DownloadsUrl]: https://github.com/minbrowser/min/releases
+Min+ is built on [Min](https://github.com/minbrowser/min) by [@PalmerAL](https://github.com/PalmerAL) and contributors — go give it a star, and consider [sponsoring Min](https://github.com/sponsors/PalmerAL). Downloads are powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org). Licensed under Apache-2.0, like Min.
