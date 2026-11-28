@@ -194,21 +194,6 @@ const splitView = {
 
     require('keybindings.js').defineShortcut({ keys: 'shift+mod+s' }, () => splitView.toggle())
 
-    // Ctrl+click a tab: show it next to the current one (Ctrl+click a split tab again to close the split)
-    document.getElementById('tabs-inner').addEventListener('click', function (e) {
-      if (!(e.ctrlKey || e.metaKey)) return
-      const el = e.target.closest('.tab-item')
-      if (!el || !el.getAttribute('data-tab')) return
-      e.stopPropagation()
-      e.preventDefault()
-      const id = el.getAttribute('data-tab')
-      if (splitView.pair && splitView.isSplitTab(id)) {
-        splitView.end()
-      } else if (id !== tabs.getSelected()) {
-        splitView.end()
-        splitView.start(tabs.getSelected(), id)
-      }
-    }, true)
   }
 }
 

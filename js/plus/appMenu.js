@@ -158,6 +158,7 @@ const appMenu = {
     /* bottom */
     el.appendChild(appMenu.divider())
     el.appendChild(appMenu.item('carbon:settings', l('appMenuPreferences'), '', appMenu.action(() => emit('addTab', { url: 'min://settings' }))))
+    el.appendChild(appMenu.item('carbon:download', t('importFromBrowser'), '', appMenu.action(() => require('plus/browserImport.js').open())))
     el.appendChild(appMenu.item('carbon:cloud-upload', t('exportSync'), '', appMenu.action(() => require('plus/sync.js').export('dialog'))))
     el.appendChild(appMenu.item('carbon:overflow-menu-horizontal', t('more'), '', function () {
       appMenu.close()

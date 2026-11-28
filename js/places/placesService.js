@@ -129,6 +129,63 @@ function handleRequest (data, cb) {
     }
   }
 
+  // Min+: import many bookmarks/history entries in one transaction (from another browser or a sync file).
+  // Merges with what's there: bookmarks stay bookmarks, visit counts and dates keep the higher value.
+  if (action === 'importPlaces') {
+    const incoming = (pageData && pageData.items) || []
+    const urls = incoming.map(i => i.url)
+    let added = 0
+    let updated = 0
+    db.transaction('rw', db.places, function () {
+      return db.places.where('url').anyOf(urls).toArray().then(function (existingItems) {
+        const existing = new Map(existingItems.map(it => [it.url, it]))
+        const toPut = []
+        incoming.forEach(function (inc) {
+          if (!inc.url) return
+          const old = existing.get(inc.url)
+          const item = old || {
+            url: inc.url,
+            title: inc.title || inc.url,
+            color: null,
+            visitCount: 0,
+            lastVisit: inc.lastVisit || Date.now(),
+            pageHTML: '',
+            extractedText: '',
+            searchIndex: [],
+            isBookmarked: false,
+            tags: [],
+            metadata: {}
+          }
+          if (old) {
+            // keep a renamed/real title; only fill in when it's just the url
+            if (!old.customTitle && inc.title && (!old.title || old.title === old.url)) item.title = inc.title
+            updated++
+          } else {
+            added++
+          }
+          item.isBookmarked = !!(item.isBookmarked || inc.isBookmarked)
+          item.tags = Array.from(new Set((item.tags || []).concat((inc.tags || []).map(t => t.replace(/\s/g, '-')))))
+          item.visitCount = Math.max(item.visitCount || 0, inc.visitCount || 0)
+          item.lastVisit = Math.max(item.lastVisit || 0, inc.lastVisit || 0)
+          existing.set(inc.url, item)
+          toPut.push(item)
+        })
+        return db.places.bulkPut(toPut).then(() => toPut)
+      })
+    }).then(function (toPut) {
+      const cached = new Set(historyInMemoryCache.map(it => it.url))
+      toPut.forEach(function (item) {
+        const copy = Object.assign({}, item)
+        if (cached.has(copy.url)) addOrUpdateHistoryCache(copy)
+        else addToHistoryCache(copy)
+      })
+      cb({ result: { added, updated }, callbackId: callbackId })
+    }).catch(function (err) {
+      console.error(err)
+      cb({ result: { added: 0, updated: 0, error: String(err) }, callbackId: callbackId })
+    })
+  }
+
   // Min+: lightweight lists without the stored page text (the full cache can be hundreds of MB)
   if (action === 'getBookmarksLight' || action === 'getAllPlacesLight') {
     const onlyBookmarks = action === 'getBookmarksLight'

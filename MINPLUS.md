@@ -35,7 +35,12 @@ Menu (⋮ or Alt+M): new tab/private/task/window, zoom, bookmarks, history, down
 quick toggles (split view, vertical tabs, compact, game mode, DPI). "More" opens Min's original menu.
 
 Layout: left = Tasks, Back, Forward, Reload. Right = page tools (TurboDL, extensions, RAM), New tab, ⋮ menu.
-Split view: Ctrl+click a tab to put it next to the current one (Ctrl+click again to close), or Ctrl+Shift+S.
+Split view: ⋮ menu → Split view, or Ctrl+Shift+S.
 Click either half to use it. Drag the divider; double-click it to reset.
 Bookmarks: click the name in the bookmark editor to rename it.
 Memory: Settings → Min+ → Low memory mode (restart) + Tab sleeping. Most RAM is the websites themselves.
+
+Import from another browser: ⋮ menu → Import from another browser (Chrome, Edge, Brave, Opera, Vivaldi, Firefox;
+bookmarks + history, every profile). Folders become tags. Passwords can't be imported.
+Shield button (tab bar): blocked count for the page; turn ad/tracker blocking off for just that site.
+Memory: closed tabs' processes are ended right away (Settings → Min+ → Memory to turn off).

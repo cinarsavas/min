@@ -3,7 +3,7 @@
 ;(function () {
   const DEFAULTS = {
     plusTabSleep: { enabled: false, minutes: 15, keepAudible: true, ramMeter: false },
-    plusMemory: { lowMemory: false, unloadOtherTasks: true, otherTasksMinutes: 30 },
+    plusMemory: { lowMemory: false, freeClosedTabs: true, unloadOtherTasks: true, otherTasksMinutes: 30 },
     plusDefaultBrowser: {},
     plusGameMode: { enabled: false, sleepTabs: true, keepAudible: true },
     plusDpi: { enabled: false, exePath: '', args: '', port: 1080, mode: 'list', sites: 'discord.com\ndiscord.gg\ndiscordapp.com\ndiscordapp.net\ndiscord.media\ndiscordcdn.com' },
@@ -45,6 +45,7 @@
       fields: [
         { name: '_export', type: 'button', label: 'Export everything…', action: 'syncExport', icon: 'carbon:cloud-upload', primary: true },
         { name: '_import', type: 'button', label: 'Import a sync file…', action: 'syncImport', icon: 'carbon:cloud-download' },
+        { name: '_importBrowser', type: 'button', label: 'Import from Chrome, Edge, Brave, Opera, Firefox…', action: 'importBrowser', icon: 'carbon:application-web' },
         { name: 'folder', type: 'text', label: 'Sync folder (e.g. C:\\Users\\you\\OneDrive\\Min)', placeholder: 'Leave empty to only use export / import' },
         { name: 'auto', type: 'toggle', label: 'Keep the sync folder up to date automatically (every 5 minutes)', showIf: c => !!c.folder },
         { name: '_now', type: 'button', label: 'Sync now', action: 'syncNow', icon: 'carbon:renew', showIf: c => !!c.folder },
@@ -55,12 +56,13 @@
       ]
     },
     {
-      title: 'Low memory mode',
+      title: 'Memory',
       icon: 'carbon:chip',
       key: 'plusMemory',
-      desc: 'Most of Min\'s memory is the websites themselves: every site and every embedded frame (ads, YouTube players, TikTok) gets its own process. This lets tabs of the same site share a process and turns off Chromium\'s spare process. Uses noticeably less RAM, at the cost of some isolation between sites. Restart Min after changing it.',
+      desc: 'Most of Min\'s memory is used by the websites themselves. These free it sooner. Low memory mode costs some isolation between sites.',
       fields: [
-        { name: 'lowMemory', type: 'toggle', label: 'Use less memory (share processes, restart needed)' },
+        { name: 'lowMemory', type: 'toggle', label: 'Low memory mode: share processes between tabs of the same site (restart needed)' },
+        { name: 'freeClosedTabs', type: 'toggle', label: 'Free a closed tab\'s memory right away' },
         { name: 'unloadOtherTasks', type: 'toggle', label: 'Unload pages in other tasks you haven\'t used for a while' },
         { name: 'otherTasksMinutes', type: 'number', label: 'After this many minutes', min: 5, max: 600, dep: 'unloadOtherTasks' }
       ]
@@ -180,6 +182,10 @@
     }
   ]
 
+  // order on the page: everyday things first, optional extras after
+  const ORDER = ['Sync', 'Default browser', 'TurboDL', 'Chrome extensions', 'Layout', 'Animations', 'Custom CSS for sites',
+    'Memory', 'Tab sleeping', 'Game mode', 'DPI bypass', 'Video tools', 'Command palette', 'Problems']
+
   const container = document.getElementById('plus-settings-body')
   const values = {}
 
@@ -187,57 +193,58 @@
     settings.set(key, values[key])
   }
 
+  // rendered with the same markup as Min's own sections (h3, setting-section, native controls, links)
   function render () {
     container.textContent = ''
-    SECTIONS.forEach(function (section, si) {
+    ORDER.forEach(function (title) {
+      const section = SECTIONS.find(x => x.title === title)
+      if (!section) return
       const c = values[section.key]
-      const card = document.createElement('div')
-      card.className = 'plus-card' + (section.wide ? ' wide' : '')
-      card.style.setProperty('--i', si)
-      const isOn = c.enabled !== false
 
-      const head = document.createElement('div')
-      head.className = 'plus-card-head'
-      head.innerHTML = '<i class="i ' + section.icon + '"></i><span></span>'
-      head.querySelector('span').textContent = section.title
-      card.appendChild(head)
+      const box = document.createElement('div')
+      box.className = 'settings-container plus-section'
+      box.id = 'plus-' + section.key + '-container'
+
+      const h3 = document.createElement('h3')
+      h3.textContent = section.title
+      box.appendChild(h3)
+
       if (section.desc) {
         const d = document.createElement('div')
-        d.className = 'plus-card-desc'
+        d.className = 'settings-info-subheading'
         d.textContent = section.desc
-        card.appendChild(d)
+        box.appendChild(d)
       }
 
       section.fields.forEach(function (f) {
         if (f.dep && !c[f.dep]) return
         if (f.showIf && !f.showIf(c)) return
         const row = document.createElement('div')
-        row.className = 'plus-row plus-row-' + f.type
+        row.className = 'setting-section'
         const id = 'plus-' + section.key + '-' + f.name
+
+        if (f.type === 'button') {
+          const a = document.createElement('a')
+          a.href = '#'
+          a.className = 'plus-link'
+          a.textContent = f.label
+          a.addEventListener('click', function (e) {
+            e.preventDefault()
+            postMessage({ message: 'plusAction', action: f.action })
+          })
+          row.appendChild(a)
+          box.appendChild(row)
+          return
+        }
+
         const label = document.createElement('label')
         label.htmlFor = id
         label.textContent = f.label
         let input
 
-        if (f.type === 'button') {
-          input = document.createElement('button')
-          input.className = 'plus-button' + (f.primary ? ' primary' : '')
-          input.innerHTML = '<i class="i ' + (f.icon || 'carbon:arrow-right') + '"></i><span></span>'
-          input.querySelector('span').textContent = f.label
-          input.addEventListener('click', function () {
-            input.classList.add('pressed')
-            setTimeout(() => input.classList.remove('pressed'), 400)
-            postMessage({ message: 'plusAction', action: f.action })
-          })
-          row.appendChild(input)
-          input.id = id
-          card.appendChild(row)
-          return
-        }
         if (f.type === 'toggle') {
           input = document.createElement('input')
           input.type = 'checkbox'
-          input.className = 'plus-switch'
           input.checked = !!c[f.name]
           input.addEventListener('change', function () {
             c[f.name] = input.checked
@@ -245,6 +252,7 @@
             if (section.restart) document.getElementById('restart-required-banner').hidden = false
             render()
           })
+          input.id = id
           row.appendChild(input)
           row.appendChild(label)
         } else if (f.type === 'select') {
@@ -261,41 +269,47 @@
             save(section.key)
             render()
           })
+          input.id = id
           row.appendChild(label)
           row.appendChild(input)
         } else if (f.type === 'textarea' || f.type === 'code') {
           input = document.createElement('textarea')
-          input.rows = f.type === 'code' ? 10 : 5
+          input.rows = f.type === 'code' ? 8 : 5
           input.spellcheck = false
           input.placeholder = f.placeholder || ''
           input.value = c[f.name] || ''
+          input.className = 'plus-textarea'
           input.addEventListener('change', function () {
             c[f.name] = input.value
             save(section.key)
           })
-          row.appendChild(label)
+          input.id = id
+          if (f.label) {
+            row.appendChild(label)
+            row.appendChild(document.createElement('br'))
+          }
           row.appendChild(input)
         } else {
           input = document.createElement('input')
-          input.type = f.type === 'range' ? 'range' : (f.type === 'number' ? 'number' : 'text')
+          input.type = f.type === 'range' || f.type === 'number' ? 'number' : 'text'
           if (f.min !== undefined) input.min = f.min
           if (f.max !== undefined) input.max = f.max
           if (f.step !== undefined) input.step = f.step
           input.placeholder = f.placeholder || ''
           input.value = c[f.name] === undefined ? '' : c[f.name]
+          input.className = input.type === 'number' ? 'plus-number' : 'plus-text'
           input.addEventListener('change', function () {
-            c[f.name] = (f.type === 'number' || f.type === 'range') ? parseFloat(input.value) : input.value.trim().replace(/^"|"$/g, '')
+            c[f.name] = input.type === 'number' ? parseFloat(input.value) : input.value.trim().replace(/^"|"$/g, '')
             save(section.key)
           })
+          input.id = id
           row.appendChild(label)
           row.appendChild(input)
         }
-        input.id = id
-        card.appendChild(row)
+        box.appendChild(row)
       })
 
-      card.classList.toggle('off', !isOn)
-      container.appendChild(card)
+      container.appendChild(box)
     })
   }
 

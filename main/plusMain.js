@@ -48,7 +48,7 @@
     }, 500)
   })
   app.on('child-process-gone', function (e, details) {
-    if (details.reason !== 'clean-exit') logError('process-gone', details.type + ' ' + details.reason + ' (exit ' + details.exitCode + ')' + (details.name ? ' ' + details.name : ''))
+    if (details.reason !== 'clean-exit' && !(global.plusWasFreed && details.pid && global.plusWasFreed(details.pid))) logError('process-gone', details.type + ' ' + details.reason + ' (exit ' + details.exitCode + ')' + (details.name ? ' ' + details.name : ''))
   })
 
   ipc.on('plusLogError', function (e, text) {
@@ -423,6 +423,60 @@
     }
     return { totalKB: total, perTab, gpuKB: gpu, otherKB: Math.max(0, total - tabsTotal - gpu) }
   })
+
+  /* ---------- blocked ads/trackers per tab (shield button) ---------- */
+  const blockedCounts = {} // tab id -> count since the page loaded
+  const watched = new WeakSet()
+  let blockedFlush = null
+  function flushBlocked () {
+    blockedFlush = null
+    windows.getAll().forEach(win => {
+      try { sendIPCToWindow(win, 'plusBlockedCounts', blockedCounts) } catch (e) {}
+    })
+  }
+  global.plusCountBlocked = function (wcId) {
+    if (!wcId) return
+    let tabId = null
+    for (const id in viewMap) {
+      if (viewMap[id].webContents.id === wcId) { tabId = id; break }
+    }
+    if (!tabId) return
+    const wc = viewMap[tabId].webContents
+    if (!watched.has(wc)) {
+      watched.add(wc)
+      wc.on('did-start-navigation', function (e) {
+        if (e.isMainFrame && !e.isSameDocument) {
+          blockedCounts[tabId] = 0
+          if (!blockedFlush) blockedFlush = setTimeout(flushBlocked, 300)
+        }
+      })
+      wc.once('destroyed', () => { delete blockedCounts[tabId] })
+    }
+    blockedCounts[tabId] = (blockedCounts[tabId] || 0) + 1
+    if (!blockedFlush) blockedFlush = setTimeout(flushBlocked, 500)
+  }
+
+  /* ---------- free memory of closed tabs ----------
+     Chromium can keep a closed tab's renderer process (and everything it allocated) alive for a while.
+     If no other open page uses that process, end it. */
+  const freedPids = new Set()
+  global.plusFreeProcess = function (pid) {
+    const cfg = settings.get('plusMemory') || {}
+    if (cfg.freeClosedTabs === false) return
+    setTimeout(function () {
+      const stillUsed = webContents.getAllWebContents().some(function (wc) {
+        try { return !wc.isDestroyed() && wc.getOSProcessId() === pid } catch (e) { return false }
+      })
+      if (stillUsed) return
+      const alive = app.getAppMetrics().some(m => m.pid === pid && m.type === 'Tab')
+      if (!alive) return
+      try {
+        freedPids.add(pid)
+        process.kill(pid)
+      } catch (e) {}
+    }, 1500)
+  }
+  global.plusWasFreed = pid => freedPids.has(pid)
 
   /* ---------- game mode ---------- */
 
@@ -976,6 +1030,196 @@
     await registerWithWindows()
     // Windows doesn't let apps set themselves as default; this opens the right settings page
     shell.openExternal('ms-settings:defaultapps?registeredAppUser=Min').catch(() => shell.openExternal('ms-settings:defaultapps'))
+  })
+
+  /* ---------- import from other browsers installed on this PC ----------
+     Bookmarks and history only. Passwords and cookies are encrypted by those browsers (on Windows
+     Chrome/Edge/Brave tie them to the app itself), so they can't be read from outside. */
+
+  const home = os.homedir()
+  const LOCAL = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local')
+  const ROAMING = process.env.APPDATA || path.join(home, 'AppData', 'Roaming')
+
+  function chromiumRoots () {
+    if (process.platform === 'win32') {
+      return [
+        ['Google Chrome', path.join(LOCAL, 'Google', 'Chrome', 'User Data')],
+        ['Microsoft Edge', path.join(LOCAL, 'Microsoft', 'Edge', 'User Data')],
+        ['Brave', path.join(LOCAL, 'BraveSoftware', 'Brave-Browser', 'User Data')],
+        ['Vivaldi', path.join(LOCAL, 'Vivaldi', 'User Data')],
+        ['Chromium', path.join(LOCAL, 'Chromium', 'User Data')],
+        ['Opera', path.join(ROAMING, 'Opera Software', 'Opera Stable'), true],
+        ['Opera GX', path.join(ROAMING, 'Opera Software', 'Opera GX Stable'), true]
+      ]
+    }
+    if (process.platform === 'darwin') {
+      const sup = path.join(home, 'Library', 'Application Support')
+      return [
+        ['Google Chrome', path.join(sup, 'Google', 'Chrome')],
+        ['Microsoft Edge', path.join(sup, 'Microsoft Edge')],
+        ['Brave', path.join(sup, 'BraveSoftware', 'Brave-Browser')],
+        ['Vivaldi', path.join(sup, 'Vivaldi')],
+        ['Chromium', path.join(sup, 'Chromium')]
+      ]
+    }
+    const cfg = path.join(home, '.config')
+    return [
+      ['Google Chrome', path.join(cfg, 'google-chrome')],
+      ['Microsoft Edge', path.join(cfg, 'microsoft-edge')],
+      ['Brave', path.join(cfg, 'BraveSoftware', 'Brave-Browser')],
+      ['Vivaldi', path.join(cfg, 'vivaldi')],
+      ['Chromium', path.join(cfg, 'chromium')],
+      ['Opera', path.join(cfg, 'opera'), true]
+    ]
+  }
+
+  function firefoxRoot () {
+    if (process.platform === 'win32') return path.join(ROAMING, 'Mozilla', 'Firefox', 'Profiles')
+    if (process.platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Firefox', 'Profiles')
+    return path.join(home, '.mozilla', 'firefox')
+  }
+
+  function scanBrowsers () {
+    const found = []
+    chromiumRoots().forEach(function ([browser, root, singleProfile]) {
+      if (!fs.existsSync(root)) return
+      const names = (readJSON(path.join(root, 'Local State'), {}).profile || {}).info_cache || {}
+      const dirs = singleProfile
+        ? ['']
+        : fs.readdirSync(root).filter(d => d === 'Default' || /^Profile \d+$/.test(d))
+      dirs.forEach(function (dir) {
+        const profileDir = path.join(root, dir)
+        const hasBookmarks = fs.existsSync(path.join(profileDir, 'Bookmarks'))
+        const hasHistory = fs.existsSync(path.join(profileDir, 'History'))
+        if (!hasBookmarks && !hasHistory) return
+        const info = names[dir] || {}
+        found.push({
+          id: browser + '|' + dir,
+          browser,
+          profile: singleProfile ? '' : (info.name || dir),
+          type: 'chromium',
+          dir: profileDir,
+          hasBookmarks,
+          hasHistory
+        })
+      })
+    })
+    const ff = firefoxRoot()
+    try {
+      fs.readdirSync(ff).forEach(function (d) {
+        const profileDir = path.join(ff, d)
+        if (!fs.existsSync(path.join(profileDir, 'places.sqlite'))) return
+        found.push({
+          id: 'Firefox|' + d,
+          browser: 'Firefox',
+          profile: d.replace(/^[^.]*\./, ''),
+          type: 'firefox',
+          dir: profileDir,
+          hasBookmarks: true,
+          hasHistory: true
+        })
+      })
+    } catch (e) {}
+    return found
+  }
+
+  // browsers keep their databases locked/in WAL mode while running, so read a private copy
+  function openCopy (file) {
+    const tmp = path.join(os.tmpdir(), 'minplus-import-' + Date.now() + '-' + path.basename(file))
+    fs.copyFileSync(file, tmp)
+    for (const ext of ['-wal', '-shm']) {
+      try { fs.copyFileSync(file + ext, tmp + ext) } catch (e) {}
+    }
+    const { DatabaseSync } = require('node:sqlite')
+    const db = new DatabaseSync(tmp)
+    return {
+      db,
+      close: function () {
+        try { db.close() } catch (e) {}
+        for (const ext of ['', '-wal', '-shm']) {
+          try { fs.rmSync(tmp + ext, { force: true }) } catch (e) {}
+        }
+      }
+    }
+  }
+
+  const ROOT_FOLDERS = /^(bookmarks bar|bookmark bar|other bookmarks|mobile bookmarks|synced bookmarks|favorites bar|favourites bar|other favorites|yer imleri çubuğu|diğer yer imleri|mobil yer imleri|sık kullanılanlar çubuğu|toolbar|menu|unfiled|mobile|bookmarks menu|bookmarks toolbar|other)$/i
+
+  function folderTag (name) {
+    if (!name || ROOT_FOLDERS.test(name.trim())) return []
+    const tag = name.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40)
+    return tag ? [tag] : []
+  }
+
+  const chromeTime = t => t ? Math.round(Number(t) / 1000 - 11644473600000) : 0
+
+  function readChromium (entry, what) {
+    const out = { bookmarks: [], history: [] }
+    if (what.bookmarks && entry.hasBookmarks) {
+      const data = readJSON(path.join(entry.dir, 'Bookmarks'), { roots: {} })
+      const walk = function (node, folder) {
+        if (!node) return
+        if (node.type === 'url' && /^(https?|file|ftp):/i.test(node.url || '')) {
+          out.bookmarks.push({ url: node.url, title: node.name || node.url, tags: folderTag(folder), lastVisit: chromeTime(node.date_added) })
+        }
+        ;(node.children || []).forEach(child => walk(child, node.type === 'folder' ? node.name : folder))
+      }
+      Object.values(data.roots || {}).forEach(root => { if (root && typeof root === 'object') walk(root, root.name) })
+    }
+    if (what.history && entry.hasHistory) {
+      const c = openCopy(path.join(entry.dir, 'History'))
+      try {
+        const stmt = c.db.prepare("SELECT url, title, visit_count, last_visit_time FROM urls WHERE hidden = 0 AND (url LIKE 'http%') ORDER BY last_visit_time DESC LIMIT ?")
+        stmt.setReadBigInts(true) // Chrome's timestamps don't fit in a normal number
+        const rows = stmt.all(what.historyLimit || 5000)
+        rows.forEach(r => out.history.push({ url: r.url, title: r.title || r.url, visitCount: Number(r.visit_count) || 1, lastVisit: chromeTime(r.last_visit_time) }))
+      } finally {
+        c.close()
+      }
+    }
+    return out
+  }
+
+  function readFirefox (entry, what) {
+    const out = { bookmarks: [], history: [] }
+    const c = openCopy(path.join(entry.dir, 'places.sqlite'))
+    try {
+      if (what.bookmarks) {
+        const stmt = c.db.prepare("SELECT p.url AS url, b.title AS title, f.title AS folder, b.dateAdded AS added FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id LEFT JOIN moz_bookmarks f ON b.parent = f.id WHERE b.type = 1 AND p.url NOT LIKE 'place:%'")
+        stmt.setReadBigInts(true)
+        const rows = stmt.all()
+        rows.forEach(r => out.bookmarks.push({ url: r.url, title: r.title || r.url, tags: folderTag(r.folder), lastVisit: r.added ? Math.round(Number(r.added) / 1000) : 0 }))
+      }
+      if (what.history) {
+        const stmt = c.db.prepare("SELECT url, title, visit_count, last_visit_date FROM moz_places WHERE hidden = 0 AND visit_count > 0 AND url LIKE 'http%' ORDER BY last_visit_date DESC LIMIT ?")
+        stmt.setReadBigInts(true)
+        const rows = stmt.all(what.historyLimit || 5000)
+        rows.forEach(r => out.history.push({ url: r.url, title: r.title || r.url, visitCount: Number(r.visit_count) || 1, lastVisit: r.last_visit_date ? Math.round(Number(r.last_visit_date) / 1000) : 0 }))
+      }
+    } finally {
+      c.close()
+    }
+    return out
+  }
+
+  ipc.handle('plusImportScan', function () {
+    try {
+      return scanBrowsers().map(({ dir, ...rest }) => rest)
+    } catch (e) {
+      logError('import-scan', e.stack)
+      return []
+    }
+  })
+
+  ipc.handle('plusImportRead', function (e, id, what) {
+    const entry = scanBrowsers().find(x => x.id === id)
+    if (!entry) return { error: 'That browser profile is gone' }
+    try {
+      return entry.type === 'firefox' ? readFirefox(entry, what) : readChromium(entry, what)
+    } catch (err) {
+      logError('import-read', err.stack)
+      return { error: /EBUSY|EPERM|locked/i.test(err.message) ? entry.browser + ' is using its files; close it and try again' : err.message }
+    }
   })
 
   /* ---------- misc ---------- */

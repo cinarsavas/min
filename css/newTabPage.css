@@ -1005,3 +1005,26 @@ body:not(.dark-mode) #ntp-content[data-bg="none"] #ntp-suggest {
 }
 /* keep the suggestions above the shortcuts/bookmarks below it */
 #ntp-search-wrap { z-index: 10; }
+
+/* one-time "import from your old browser" offer */
+#ntp-import-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  animation: ntp-in-rise 0.5s var(--ntp-ease) both;
+}
+#ntp-content[data-bg="none"] #ntp-import-offer { background: rgba(127, 127, 127, 0.1); border-color: rgba(127, 127, 127, 0.25); }
+#ntp-import-offer span { font-size: 0.9rem; font-family: var(--ntp-font); }
+#ntp-import-offer .go {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font-weight: 600;
+}
+#ntp-import-offer .x { width: 28px; height: 28px; border-radius: 8px; opacity: 0.6; color: inherit; }
+#ntp-import-offer .x:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }

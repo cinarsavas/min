@@ -206,6 +206,7 @@ const sync = {
       if (action === 'openExtensionsFolder') ipc.send('plusOpenExtensionsFolder')
       if (action === 'makeDefaultBrowser') ipc.send('plusMakeDefaultBrowser')
       if (action === 'showErrorLog') ipc.send('plusShowErrorLog')
+      if (action === 'importBrowser') require('plus/browserImport.js').open()
     })
 
     syncConfig()

@@ -263,10 +263,18 @@ function destroyView (id) {
       windows.getState(window).selectedView = null
     }
   })
+  // Min+: note the page's process so it can be ended if nothing else uses it
+  let pid = null
+  try { pid = viewMap[id].webContents.getOSProcessId() } catch (e) {}
+
   viewMap[id].webContents.destroy()
 
   delete viewMap[id]
   delete viewStateMap[id]
+
+  if (pid && global.plusFreeProcess) {
+    global.plusFreeProcess(pid)
+  }
 }
 
 function destroyAllViews () {

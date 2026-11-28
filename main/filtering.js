@@ -209,6 +209,8 @@ function handleRequest (details, callback) {
       })
       if (matchesFilters) {
         unsavedBlockedRequests++
+        // Min+: per-tab count for the shield button
+        if (global.plusCountBlocked) global.plusCountBlocked(details.webContentsId)
 
         callback({
           cancel: true,

@@ -98,6 +98,9 @@ const places = {
   getBookmarksLight: function () {
     return places.invokeWithPromise({ action: 'getBookmarksLight' })
   },
+  importItems: function (items) {
+    return places.invokeWithPromise({ action: 'importPlaces', pageData: { items } })
+  },
   getAllItemsLight: function () {
     return places.invokeWithPromise({ action: 'getAllPlacesLight' })
   },

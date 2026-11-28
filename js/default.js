@@ -189,6 +189,8 @@ require('plus/extensions.js').initialize()
 require('plus/sync.js').initialize()
 require('plus/appMenu.js').initialize()
 require('plus/navbarLayout.js').initialize()
+require('plus/browserImport.js').initialize()
+require('plus/shield.js').initialize()
 
 // handy from DevTools (Ctrl+Alt+Shift+I on the browser UI): minPlus.turbodl.start(url, 'mp3') etc.
 window.minPlus = {
@@ -201,7 +203,9 @@ window.minPlus = {
   ui: require('plus/ui.js'),
   places: require('places/places.js'),
   extensions: require('plus/extensions.js'),
-  sync: require('plus/sync.js')
+  sync: require('plus/sync.js'),
+  browserImport: require('plus/browserImport.js'),
+  shield: require('plus/shield.js')
 }
 require('macHandoff.js').initialize()
 
