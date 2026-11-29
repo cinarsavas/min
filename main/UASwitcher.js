@@ -64,11 +64,10 @@ function enableGoogleUASwitcher (ses) {
       for (const name of Object.keys(details.requestHeaders)) {
         if (/^sec-ch-ua/i.test(name)) delete details.requestHeaders[name]
       }
-    } else {
-      const chromiumVersion = process.versions.chrome.split('.')[0]
-      details.requestHeaders['SEC-CH-UA'] = `"Chromium";v="${chromiumVersion}", " Not A;Brand";v="99"`
-      details.requestHeaders['SEC-CH-UA-MOBILE'] = '?0'
     }
+    // Min+: Min used to overwrite Sec-CH-UA with its own brand list here. Pages' JavaScript
+    // (navigator.userAgentData) still saw Chromium's real list, and bot checks like Cloudflare Turnstile
+    // treat that mismatch as a bot ("Verification failed"). Chromium's own headers already match.
 
     callback({ cancel: false, requestHeaders: details.requestHeaders })
   })

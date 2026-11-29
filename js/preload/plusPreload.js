@@ -9,7 +9,8 @@ try {
 
 /* On Google's sign-in page Min sends a Firefox user agent (Google blocks sign-in from embedded Chromium).
    Make the page's JavaScript see Firefox too, otherwise the mismatch gets flagged as "not secure". */
-if (window.location.hostname === 'accounts.google.com') {
+// top-level sign-in pages only: Google's buttons embedded in other sites (iframes) break with it
+if (window.location.hostname === 'accounts.google.com' && window.self === window.top) {
   try {
     const fxUA = ipc.sendSync('plusGetFirefoxUA')
     if (fxUA) {

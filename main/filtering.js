@@ -166,9 +166,12 @@ function removeTrackingParams (url) {
 const plusSameOwner = [
   { site: /(^|\.)tiktok\.com$/, hosts: /(^|\.)(tiktok[vw]?\.(com|us|eu)|tiktokcdn(-[a-z]+)?\.com|ttwstatic\.com|byteoversea\.com|ibyteimg\.com|ibytedtos\.com)$/ }
 ]
+// "are you human" checks: blocking any part of them makes the check fail
+const plusNeverBlock = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|recaptcha\.net|arkoselabs\.com|funcaptcha\.com)$/
 function plusIsSameOwner (domain, url) {
-  if (!domain) return false
   const host = parser.getUrlHost(url)
+  if (plusNeverBlock.test(host) || /^https:\/\/(www\.)?(google\.com|gstatic\.com)\/recaptcha\//.test(url)) return true
+  if (!domain) return false
   return plusSameOwner.some(g => g.site.test(domain) && g.hosts.test(host))
 }
 
