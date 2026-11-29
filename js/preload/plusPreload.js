@@ -7,6 +7,27 @@ try {
   electron.webFrame.executeJavaScript('try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}')
 } catch (e) {}
 
+/* On Google's sign-in page Min sends a Firefox user agent (Google blocks sign-in from embedded Chromium).
+   Make the page's JavaScript see Firefox too, otherwise the mismatch gets flagged as "not secure". */
+if (window.location.hostname === 'accounts.google.com') {
+  try {
+    const fxUA = ipc.sendSync('plusGetFirefoxUA')
+    if (fxUA) {
+      electron.webFrame.executeJavaScript(`(function () {
+        const ua = ${JSON.stringify(fxUA)}
+        const def = (obj, prop, value) => { try { Object.defineProperty(obj, prop, { get: () => value, configurable: true }) } catch (e) {} }
+        def(Navigator.prototype, 'userAgent', ua)
+        def(Navigator.prototype, 'appVersion', ua.slice(ua.indexOf('/') + 1).replace(/ Gecko.*$/, ''))
+        def(Navigator.prototype, 'vendor', '')
+        def(Navigator.prototype, 'userAgentData', undefined)
+        def(Navigator.prototype, 'oscpu', /Windows/.test(ua) ? 'Windows NT 10.0; Win64; x64' : (/Mac/.test(ua) ? 'Intel Mac OS X 10.15' : 'Linux x86_64'))
+        try { delete window.chrome } catch (e) {}
+        if (window.chrome) { try { Object.defineProperty(window, 'chrome', { value: undefined, configurable: true, writable: true }) } catch (e) {} }
+      })()`)
+    }
+  } catch (e) {}
+}
+
 ;(function () {
   /* ---------- SponsorBlock ---------- */
   var sponsor = { videoID: null, segments: [], skipped: {} }

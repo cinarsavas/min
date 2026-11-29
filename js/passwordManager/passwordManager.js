@@ -101,8 +101,14 @@ const PasswordManagers = {
         return
       }
 
+      // Min+: the key button used to do nothing at all when there was nothing to fill in
+      const plusHint = function (text) {
+        if (args && args[0] && args[0].plusFromButton) require('plus/ui.js').toast(text, 'carbon:password', 4000)
+      }
+
       PasswordManagers.getConfiguredPasswordManager().then(async (manager) => {
         if (!manager) {
+          plusHint('No password manager is set up. Choose one in Preferences → Password manager.')
           return
         }
 
@@ -117,6 +123,9 @@ const PasswordManagers = {
         const passwordDomain = passwordUrlUtils.getSavedKeyForUrl(frameURLObject)
 
         manager.getSuggestions(passwordDomain).then(credentials => {
+          if (!credentials || credentials.length === 0) {
+            plusHint('No saved passwords for ' + frameURLObject.hostname + ' yet. Min+ offers to save it after you log in.')
+          }
           if (credentials != null) {
             webviews.callAsync(tab, 'sendToFrame', [frameId, 'password-autofill-match', {
               credentials,

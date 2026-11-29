@@ -4,6 +4,8 @@ Min+ is a modded build of [Min](https://github.com/minbrowser/min) 1.35.8 for Wi
 
 ### New in plus.2
 - **"Continue with Google" works** (Pinterest, Snapchat and other sites using Google's sign-in button). It used a Chrome login feature Electron doesn't have; Min+ now makes sites use the normal login window.
+- **Google sign-in "this browser may not be secure"**: Min sends Google a Firefox user agent, but the page could still see Chrome (headers and JavaScript), and that mismatch got flagged. The sign-in page now sees Firefox consistently.
+- **Key button in password fields** tells you what's going on instead of doing nothing (no saved password for the site yet / no password manager set up).
 - **TikTok**: plays with sound right away, and the ad blocker no longer blocks TikTok's own servers (that could make the feed stop with "Something went wrong" after a while).
 - **Address bar**: only fills in the site name (chess.com), not a page you visited once. Hover a suggestion and click × (or highlight it and press Shift+Delete) to remove it from history.
 - **Less RAM**: tab sleep is on by default (10 minutes), and when Min+ goes over a memory limit (1200 MB by default, Settings → Min+) the oldest background tabs go to sleep right away. Low memory mode is on, and pages you left are no longer kept in memory for the back button.

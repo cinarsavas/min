@@ -85,7 +85,7 @@ function createUnlockButton (input) {
   button.addEventListener('mousedown', (event) => {
     if (!event.isTrusted) return
     event.preventDefault()
-    requestAutofill()
+    requestAutofill(true)
   })
 
   unlockDiv.appendChild(button)
@@ -268,9 +268,9 @@ function addFocusListener (element, credentials) {
   }
 }
 
-function requestAutofill () {
+function requestAutofill (fromButton) {
   if (getBestUsernameField() && getBestPasswordField()) {
-    ipc.send('password-autofill')
+    ipc.send('password-autofill', fromButton ? { plusFromButton: true } : undefined)
   }
 }
 

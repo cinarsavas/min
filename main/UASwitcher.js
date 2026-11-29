@@ -48,17 +48,27 @@ see https://github.com/minbrowser/min/issues/868
 */
 function enableGoogleUASwitcher (ses) {
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    let googleSignin = false
     if (!hasCustomUserAgent && details.url.includes('accounts.google.com')) {
       const url = new URL(details.url)
 
       if (url.hostname === 'accounts.google.com') {
         details.requestHeaders['User-Agent'] = getFirefoxUA()
+        googleSignin = true
       }
     }
 
-    const chromiumVersion = process.versions.chrome.split('.')[0]
-    details.requestHeaders['SEC-CH-UA'] = `"Chromium";v="${chromiumVersion}", " Not A;Brand";v="99"`
-    details.requestHeaders['SEC-CH-UA-MOBILE'] = '?0'
+    if (googleSignin) {
+      // Min+: Firefox doesn't send client hints. Sending Chromium hints next to a Firefox user agent is what made
+      // Google say "this browser may not be secure" every now and then.
+      for (const name of Object.keys(details.requestHeaders)) {
+        if (/^sec-ch-ua/i.test(name)) delete details.requestHeaders[name]
+      }
+    } else {
+      const chromiumVersion = process.versions.chrome.split('.')[0]
+      details.requestHeaders['SEC-CH-UA'] = `"Chromium";v="${chromiumVersion}", " Not A;Brand";v="99"`
+      details.requestHeaders['SEC-CH-UA-MOBILE'] = '?0'
+    }
 
     callback({ cancel: false, requestHeaders: details.requestHeaders })
   })
@@ -69,3 +79,8 @@ app.once('ready', function () {
 })
 
 app.on('session-created', enableGoogleUASwitcher)
+
+// Min+: the page's JavaScript has to tell the same story as the headers (see plusPreload.js)
+ipc.on('plusGetFirefoxUA', function (e) {
+  e.returnValue = hasCustomUserAgent ? null : getFirefoxUA()
+})
