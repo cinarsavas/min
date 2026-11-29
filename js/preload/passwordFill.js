@@ -38,60 +38,7 @@ const getKeyIcon = () => {
 const keyIcon = getKeyIcon()
 
 // Ref to added unlock button.
-var currentUnlockButton = null
 var currentAutocompleteList = null
-
-// Creates an unlock button element.
-//
-// - input: Input element to 'attach' unlock button to.
-function createUnlockButton (input) {
-  var inputRect = input.getBoundingClientRect()
-
-  // Container.
-  var unlockDiv = document.createElement('div')
-
-  // Style.
-  unlockDiv.style.width = '20px'
-  unlockDiv.style.height = '20px'
-  unlockDiv.style.zIndex = 999999999999999
-
-  // Position.
-  unlockDiv.style.position = 'absolute'
-  unlockDiv.style.left = (window.scrollX + (inputRect.left + inputRect.width - 20 - 10)) + 'px'
-  unlockDiv.style.top = (window.scrollY + (inputRect.top + (inputRect.height - 20) / 2.0)) + 'px'
-
-  // Button.
-  var button = document.createElement('div')
-
-  // Button style.
-  button.style.width = '20px'
-  button.style.height = '20px'
-  button.style.opacity = 0.7
-  button.style.color = window.getComputedStyle(input).color
-  button.style.transition = '0.1s color'
-  button.innerHTML = keyIcon
-
-  // Button hover.
-  button.addEventListener('mouseenter', (event) => {
-    if (!event.isTrusted) return
-    button.style.opacity = 1.0
-  })
-  button.addEventListener('mouseleave', (event) => {
-    if (!event.isTrusted) return
-    button.style.opacity = 0.7
-  })
-
-  // Click event.
-  button.addEventListener('mousedown', (event) => {
-    if (!event.isTrusted) return
-    event.preventDefault()
-    requestAutofill(true)
-  })
-
-  unlockDiv.appendChild(button)
-
-  return unlockDiv
-}
 
 // Tries to find if an element has a specific attribute value that contains at
 // least one of the values from 'matches' array.
@@ -186,103 +133,102 @@ function fillCredentials (credentials) {
   }
 }
 
-// Setup a focus/click listener on the username input fields.
-//
-// When those events happen, we add a small overlay with a list of matching
-// credentials. Clicking on an item in a list populates the input fields with
-// selected username/password pair.
-//
-// - element: input field to add a listener to
-// - credentials: an array of { username, password } objects
-function addFocusListener (element, credentials) {
-  const inputRect = element.getBoundingClientRect()
-  // Creates an options list container.
-  function buildContainer () {
-    const suggestionsDiv = document.createElement('div')
-    suggestionsDiv.style = 'position: absolute; border: 1px solid #d4d4d4; z-index: 999999; border-bottom: none; background: #FFFFFF; transform: scale(0); opacity: 0; transform-origin: top left; transition: 0.15s; color: #000000;'
-    suggestionsDiv.style.top = (inputRect.y + inputRect.height) + 'px'
-    suggestionsDiv.style.left = (inputRect.x) + 'px'
-    suggestionsDiv.id = 'password-autocomplete-list'
-    requestAnimationFrame(function () {
-      suggestionsDiv.style.opacity = '1'
-      suggestionsDiv.style.transform = 'scale(1)'
-    })
-    return suggestionsDiv
-  }
-
-  // Adds an option row to the list container.
-  function addOption (parent, username) {
-    const suggestionItem = document.createElement('div')
-    suggestionItem.textContent = username
-    suggestionItem.style = 'padding: 10px; cursor: pointer; background-color: #fff; border-bottom: 1px solid #d4d4d4;'
-
-    // Hover.
-    suggestionItem.addEventListener('mouseenter', (event) => {
-      if (!event.isTrusted) return
-      suggestionItem.style.backgroundColor = '#e4e4e4'
-    })
-    suggestionItem.addEventListener('mouseleave', (event) => {
-      if (!event.isTrusted) return
-      suggestionItem.style.backgroundColor = '#fff'
-    })
-
-    // When user clicks on the suggestion, we populate the form inputs with selected credentials.
-    suggestionItem.addEventListener('click', function (e) {
-      if (!e.isTrusted) return
-      const selectedCredentials = credentials.filter(el => { return el.username === username })[0]
-      fillCredentials(selectedCredentials)
-      removeAutocompleteList()
-      element.focus()
-    })
-
-    parent.appendChild(suggestionItem)
-  }
-
-  // Creates autocomplete list and adds it below the activated field.
-  function showAutocompleteList (e) {
-    if (e && !e.isTrusted) return
-    removeAutocompleteList()
-    const container = buildContainer()
-    for (const cred of credentials) {
-      addOption(container, cred.username)
-    }
-    document.body.appendChild(container)
-    currentAutocompleteList = container
-  }
-
-  element.addEventListener('focus', showAutocompleteList)
-  element.addEventListener('click', showAutocompleteList)
-
-  // Hide options overlay when user clicks out of the input field.
-  document.addEventListener('click', function (e) {
-    if (!e.isTrusted) return
-    if (e.target !== element) {
-      removeAutocompleteList()
-    }
-  })
-
-  // Show the autocomplete list right away if field is already focused.
-  // Userful for login pages which auto-focus the input field on page load.
-  if (element === document.activeElement) {
-    showAutocompleteList()
-  }
-}
-
 function requestAutofill (fromButton) {
-  if (getBestUsernameField() && getBestPasswordField()) {
+  if (getBestPasswordField()) {
     ipc.send('password-autofill', fromButton ? { plusFromButton: true } : undefined)
   }
 }
 
-function maybeAddUnlockButton (target) {
-  // require both a username and a password field to reduce the false-positive rate
-  if (target instanceof Node && getBestUsernameField() && getBestPasswordField()) {
-    if (getBestUsernameField().isSameNode(target) || getBestPasswordField().isSameNode(target)) {
-      const unlockButton = createUnlockButton(target)
-      document.body.appendChild(unlockButton)
+/* Min+: Brave/Chrome-style filling. Focus a login field and a list of the logins saved for this site appears
+   under it; pick one to fill it in. No key button, and nothing gets filled without you choosing. */
+var plusCreds = null // null = not asked yet for this page
+var plusAsked = false
+var plusPickerFor = null
+var plusShortcut = false
 
-      currentUnlockButton = unlockButton
-    }
+function plusIsLoginField (target) {
+  if (!(target instanceof HTMLInputElement)) return false
+  const pw = getBestPasswordField()
+  if (!pw) return false
+  const user = getBestUsernameField()
+  return target.isSameNode(pw) || !!(user && target.isSameNode(user))
+}
+
+function plusClosePicker () {
+  if (currentAutocompleteList && currentAutocompleteList.parentNode) currentAutocompleteList.parentNode.removeChild(currentAutocompleteList)
+  currentAutocompleteList = null
+  plusPickerFor = null
+}
+
+function plusShowPicker (field) {
+  if (!plusCreds || plusCreds.length === 0 || !field || !field.isConnected) return
+  if (plusPickerFor === field && currentAutocompleteList) return
+  plusClosePicker()
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+  const c = dark ? { bg: '#202124', fg: '#e8eaed', sub: '#9aa0a6', hover: '#303134', line: '#3c4043' } : { bg: '#ffffff', fg: '#202124', sub: '#5f6368', hover: '#f1f3f4', line: '#dadce0' }
+  const font = 'system-ui, "Segoe UI", sans-serif'
+  const r = field.getBoundingClientRect()
+  const box = document.createElement('div')
+  box.id = 'password-autocomplete-list'
+  box.style.cssText = 'all: initial; position: absolute; z-index: 2147483647; box-sizing: border-box; padding: 6px 0;' +
+    'border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.25); opacity: 0; transform: translateY(-4px);' +
+    'transition: opacity .12s, transform .12s; background:' + c.bg + '; border: 1px solid ' + c.line + ';'
+  box.style.left = (window.scrollX + r.left) + 'px'
+  box.style.top = (window.scrollY + r.bottom + 4) + 'px'
+  box.style.width = Math.max(240, r.width) + 'px'
+
+  const head = document.createElement('div')
+  head.textContent = 'Saved logins for ' + window.location.hostname.replace(/^www\./, '')
+  head.style.cssText = 'all: initial; display: block; padding: 4px 12px 6px; font: 11px ' + font + '; color:' + c.sub + ';'
+  box.appendChild(head)
+
+  plusCreds.forEach(function (cred) {
+    const row = document.createElement('div')
+    row.style.cssText = 'all: initial; display: flex; align-items: center; gap: 10px; padding: 7px 12px; cursor: pointer;'
+    const icon = document.createElement('div')
+    icon.style.cssText = 'all: initial; display: block; width: 16px; height: 16px; flex: none; color:' + c.sub + ';'
+    icon.innerHTML = keyIcon
+    if (icon.firstChild) { icon.firstChild.setAttribute('width', '16px'); icon.firstChild.setAttribute('height', '16px') }
+    const text = document.createElement('div')
+    text.style.cssText = 'all: initial; display: block; min-width: 0;'
+    const name = document.createElement('div')
+    name.textContent = cred.username || '(no username)'
+    name.style.cssText = 'all: initial; display: block; font: 600 13px ' + font + '; color:' + c.fg + '; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'
+    const dots = document.createElement('div')
+    dots.textContent = '••••••••'
+    dots.style.cssText = 'all: initial; display: block; font: 11px ' + font + '; color:' + c.sub + ';'
+    text.appendChild(name)
+    text.appendChild(dots)
+    row.appendChild(icon)
+    row.appendChild(text)
+    row.addEventListener('mouseenter', function (e) { if (e.isTrusted) row.style.background = c.hover })
+    row.addEventListener('mouseleave', function (e) { if (e.isTrusted) row.style.background = 'transparent' })
+    // mousedown (not click) so the field keeps focus and the list doesn't close first
+    row.addEventListener('mousedown', function (e) {
+      if (!e.isTrusted) return
+      e.preventDefault()
+      fillCredentials(cred)
+      plusClosePicker()
+      const pw = getBestPasswordField()
+      if (pw) pw.focus()
+    })
+    box.appendChild(row)
+  })
+
+  document.body.appendChild(box)
+  currentAutocompleteList = box
+  plusPickerFor = field
+  requestAnimationFrame(function () { box.style.opacity = '1'; box.style.transform = 'none' })
+}
+
+function maybeAddUnlockButton (target) {
+  if (!plusIsLoginField(target)) return
+  if (plusCreds) {
+    // like Chrome/Brave: only offer logins for an empty field (not right after one was filled in)
+    if (!target.value) plusShowPicker(target)
+  } else if (!plusAsked) {
+    plusAsked = true
+    requestAutofill()
   }
 }
 
@@ -297,11 +243,18 @@ function handleFocus (event) {
 
 function handleBlur (event) {
   if (!event.isTrusted) return
-  if (currentUnlockButton !== null && currentUnlockButton.parentElement != null) {
-    currentUnlockButton.parentElement.removeChild(currentUnlockButton)
-    currentUnlockButton = null
+  if (event.target === plusPickerFor) {
+    setTimeout(function () { if (document.activeElement !== plusPickerFor) plusClosePicker() }, 150)
   }
 }
+
+window.addEventListener('keydown', function (e) {
+  if (e.isTrusted && e.key === 'Escape' && currentAutocompleteList) plusClosePicker()
+}, true)
+// typing your own username means you're not picking a saved one
+window.addEventListener('input', function (e) {
+  if (e.isTrusted && e.target === plusPickerFor) plusClosePicker()
+}, true)
 
 // Handle credentials fetched from the backend. Credentials are expected to be
 // an array of { username, password, manager } objects.
@@ -309,29 +262,22 @@ ipc.on('password-autofill-match', (event, data) => {
   if (data.hostname !== window.location.hostname) {
     throw new Error('password origin must match current page origin')
   }
-
-  if (data.credentials.length === 0) {
-    if (currentUnlockButton && currentUnlockButton.children.length > 0) {
-      currentUnlockButton.children[0].style.color = 'rgb(180, 0, 0)'
-    }
-  } else if (data.credentials.length === 1) {
-    fillCredentials(data.credentials[0])
-    const firstPasswordField = getBestPasswordField()
-    if (firstPasswordField) {
-      firstPasswordField.focus()
-    }
-  } else {
-    const firstField = getBestUsernameField()
-    if (firstField) {
-      addFocusListener(firstField, data.credentials)
-      firstField.focus()
-    }
+  plusCreds = data.credentials || []
+  const focused = document.activeElement
+  if (plusIsLoginField(focused) && !focused.value) {
+    plusShowPicker(focused)
+  } else if (plusCreds.length > 0 && plusShortcut) {
+    plusShortcut = false
+    const first = getBestUsernameField() || getBestPasswordField()
+    if (first) first.focus()
   }
 })
 
 // Trigger autofill check from keyboard shortcut.
 ipc.on('password-autofill-shortcut', (event) => {
-  requestAutofill()
+  plusAsked = true
+  plusShortcut = true
+  requestAutofill(true)
 })
 
 // Autofill enabled event handler. Initializes focus listeners for input fields.

@@ -72,7 +72,7 @@ const animations = {
       setTimeout(() => {
         clone.remove()
         animations.moveIndicator()
-      }, 260)
+      }, 160)
       animations.moveIndicator()
     }
 

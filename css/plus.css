@@ -11,7 +11,7 @@
 /* ---------- tabs ---------- */
 
 body.plus-animations .tab-item {
-  transition: opacity 0.18s, background-color 0.15s;
+  transition: opacity 0.11s, background-color 0.09s;
 }
 
 body.plus-animations .tab-item:not(.active):hover {
@@ -20,11 +20,11 @@ body.plus-animations .tab-item:not(.active):hover {
 
 body.plus-animations .tab-item .title,
 body.plus-animations .tab-item .url-element {
-  transition: transform 0.3s var(--plus-ease), opacity 0.25s;
+  transition: transform 0.18s var(--plus-ease), opacity 0.15s;
 }
 
 body.plus-animations .tab-item .tab-close-button {
-  transition: opacity 0.2s, transform 0.3s var(--plus-spring), background-color 0.2s;
+  transition: opacity 0.12s, transform 0.18s var(--plus-spring), background-color 0.12s;
   border-radius: 6px;
 }
 
@@ -44,7 +44,7 @@ body.plus-animations .tab-item.plus-tab-enter {
   flex: 0 0 auto !important;
   min-width: 0 !important;
   overflow: hidden;
-  transition: opacity 0.12s;
+  transition: opacity 0.08s;
 }
 .tab-item.plus-tab-leaving.go {
   opacity: 0;
@@ -63,7 +63,7 @@ body.plus-animations .tab-item.plus-tab-enter {
   pointer-events: none;
   z-index: 3;
   box-shadow: 0 0 10px var(--plus-accent);
-  transition: transform calc(0.42s / var(--plus-speed)) var(--plus-ease), width calc(0.42s / var(--plus-speed)) var(--plus-ease), height calc(0.42s / var(--plus-speed)) var(--plus-ease), opacity 0.3s;
+  transition: transform calc(0.25s / var(--plus-speed)) var(--plus-ease), width calc(0.25s / var(--plus-speed)) var(--plus-ease), height calc(0.25s / var(--plus-speed)) var(--plus-ease), opacity 0.18s;
 }
 #plus-tab-indicator.no-anim { transition: none; }
 body:not(.plus-animations) #plus-tab-indicator { display: none; }
@@ -82,14 +82,14 @@ body.is-edit-mode #plus-tab-indicator { opacity: 0 !important; }
   top: 2px;
   font-size: 10px;
   opacity: 0.5;
-  animation: plus-zzz 2.4s ease-in-out infinite;
+  animation: plus-zzz 1.44s ease-in-out infinite;
 }
 @keyframes plus-zzz {
   0%, 100% { transform: translateY(2px); opacity: 0.2; }
   50% { transform: translateY(-3px); opacity: 0.6; }
 }
 .tab-item.plus-waking {
-  animation: plus-wake 0.6s var(--plus-spring);
+  animation: plus-wake 0.36s var(--plus-spring);
 }
 @keyframes plus-wake {
   0% { filter: brightness(1.6); transform: scale(0.97); }
@@ -108,7 +108,7 @@ body.is-edit-mode #plus-tab-indicator { opacity: 0 !important; }
   border-radius: 2px;
   background: var(--plus-accent);
   opacity: 0.8;
-  animation: plus-pop 0.4s var(--plus-spring);
+  animation: plus-pop 0.24s var(--plus-spring);
 }
 
 @keyframes plus-pop {
@@ -119,8 +119,8 @@ body.is-edit-mode #plus-tab-indicator { opacity: 0 !important; }
 /* ---------- tab editor & searchbar ---------- */
 
 body.plus-animations #searchbar {
-  transition: opacity 0.22s var(--plus-ease), transform 0.3s var(--plus-ease);
-  animation: plus-searchbar-in calc(0.28s / var(--plus-speed)) var(--plus-ease);
+  transition: opacity 0.13s var(--plus-ease), transform 0.18s var(--plus-ease);
+  animation: plus-searchbar-in calc(0.17s / var(--plus-speed)) var(--plus-ease);
 }
 
 @keyframes plus-searchbar-in {
@@ -129,7 +129,7 @@ body.plus-animations #searchbar {
 }
 
 body.plus-animations .searchbar-item {
-  transition: background-color 0.15s, transform 0.2s var(--plus-ease);
+  transition: background-color 0.09s, transform 0.12s var(--plus-ease);
 }
 
 body.plus-animations .searchbar-item.fakefocus,
@@ -138,7 +138,7 @@ body.plus-animations .searchbar-item:hover {
 }
 
 body.plus-animations .searchbar-plugin-container .searchbar-item {
-  animation: plus-item-in 0.3s var(--plus-ease) both;
+  animation: plus-item-in 0.18s var(--plus-ease) both;
 }
 
 body.plus-animations .searchbar-plugin-container .searchbar-item:nth-child(2) { animation-delay: 15ms; }
@@ -153,8 +153,8 @@ body.plus-animations .searchbar-plugin-container .searchbar-item:nth-child(n+6) 
 }
 
 body.plus-animations #overlay {
-  animation: plus-fade-in 0.25s var(--plus-ease);
-  transition: opacity 0.3s;
+  animation: plus-fade-in 0.15s var(--plus-ease);
+  transition: opacity 0.18s;
 }
 
 @keyframes plus-fade-in {
@@ -172,13 +172,13 @@ body.plus-animations #overlay {
 /* ---------- task overlay ---------- */
 
 body.plus-animations #task-overlay {
-  transition: transform calc(0.45s / var(--plus-speed)) var(--plus-ease), opacity calc(0.3s / var(--plus-speed)) var(--plus-ease) !important;
+  transition: transform calc(0.27s / var(--plus-speed)) var(--plus-ease), opacity calc(0.18s / var(--plus-speed)) var(--plus-ease) !important;
 }
 body.plus-animations #task-overlay[hidden] {
   transform: scale(1.06) !important;
 }
 body.plus-animations #task-overlay:not([hidden]) .task-container {
-  animation: plus-item-in 0.45s var(--plus-ease) both;
+  animation: plus-item-in 0.27s var(--plus-ease) both;
 }
 body.plus-animations #task-overlay:not([hidden]) .task-container:nth-child(2) { animation-delay: 40ms; }
 body.plus-animations #task-overlay:not([hidden]) .task-container:nth-child(3) { animation-delay: 80ms; }
@@ -187,7 +187,7 @@ body.plus-animations #task-overlay:not([hidden]) .task-container:nth-child(n+4) 
 /* ---------- navbar buttons ---------- */
 
 body.plus-animations .navbar-action-button {
-  transition: transform 0.3s var(--plus-spring), opacity 0.2s, background-color 0.2s;
+  transition: transform 0.18s var(--plus-spring), opacity 0.12s, background-color 0.12s;
   border-radius: 8px;
 }
 body.plus-animations .navbar-action-button:hover {
@@ -203,7 +203,7 @@ body.plus-animations #add-tab-button:hover {
 /* ---------- modals & download bar ---------- */
 
 body.plus-animations .modal:not([hidden]) {
-  animation: plus-modal-in 0.4s var(--plus-spring);
+  animation: plus-modal-in 0.24s var(--plus-spring);
 }
 @keyframes plus-modal-in {
   from { opacity: 0; transform: translate(-50%, -46%) scale(0.94); }
@@ -211,18 +211,18 @@ body.plus-animations .modal:not([hidden]) {
 }
 
 body.plus-animations #download-bar:not([hidden]) {
-  animation: plus-slide-up 0.35s var(--plus-ease);
+  animation: plus-slide-up 0.21s var(--plus-ease);
 }
 @keyframes plus-slide-up {
   from { transform: translateY(100%); }
   to { transform: none; }
 }
 body.plus-animations .download-item {
-  animation: plus-item-in 0.35s var(--plus-ease) both;
+  animation: plus-item-in 0.21s var(--plus-ease) both;
 }
 
 body.plus-animations #findinpage-bar:not([hidden]) {
-  animation: plus-item-in 0.3s var(--plus-ease);
+  animation: plus-item-in 0.18s var(--plus-ease);
 }
 
 /* ---------- toast ---------- */
@@ -248,7 +248,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   max-width: 70vw;
   opacity: 0;
   transform: translate(-50%, -140%) scale(0.9);
-  transition: transform 0.45s var(--plus-spring), opacity 0.25s;
+  transition: transform 0.27s var(--plus-spring), opacity 0.15s;
 }
 #plus-toast span {
   font-size: 13px;
@@ -280,7 +280,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   transform-origin: var(--origin-x, 50%) top;
   opacity: 0;
   transform: translateY(-8px) scale(0.92);
-  transition: opacity 0.22s var(--plus-ease), transform 0.4s var(--plus-spring);
+  transition: opacity 0.13s var(--plus-ease), transform 0.24s var(--plus-spring);
 }
 .plus-popover.open {
   opacity: 1;
@@ -333,7 +333,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   border-radius: 9px;
   background: linear-gradient(135deg, #7c3aed, #6366f1);
   box-shadow: 0 4px 14px rgba(124, 58, 237, 0.45);
-  transition: transform 0.45s var(--plus-spring);
+  transition: transform 0.27s var(--plus-spring);
 }
 #plus-tdl-popover[data-format="mp3"] .tdl-segment-pill {
   transform: translateX(100%);
@@ -347,7 +347,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   border-radius: 9px;
   opacity: 0.6;
   font-weight: 600;
-  transition: opacity 0.25s;
+  transition: opacity 0.15s;
 }
 .tdl-segment button.active {
   opacity: 1;
@@ -363,9 +363,9 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  animation: plus-chip-in 0.35s var(--plus-spring) both;
+  animation: plus-chip-in 0.21s var(--plus-spring) both;
   animation-delay: calc(var(--i) * 25ms);
-  transition: background 0.2s, border-color 0.2s, transform 0.25s var(--plus-spring);
+  transition: background 0.12s, border-color 0.12s, transform 0.15s var(--plus-spring);
 }
 .tdl-chip:hover {
   transform: translateY(-1px);
@@ -391,14 +391,14 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   background: #f3f3f7;
   color: #18181f;
   overflow: hidden;
-  transition: transform 0.3s var(--plus-spring), box-shadow 0.3s;
+  transition: transform 0.18s var(--plus-spring), box-shadow 0.18s;
 }
 .tdl-go span {
   font-size: 14px;
   font-weight: 600;
 }
 .tdl-go i {
-  transition: transform 0.35s var(--plus-spring);
+  transition: transform 0.21s var(--plus-spring);
 }
 .tdl-go:hover {
   transform: translateY(-1px);
@@ -409,7 +409,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
 }
 .tdl-go.launch i {
   transform: translateX(200px);
-  transition: transform 0.25s ease-in;
+  transition: transform 0.15s ease-in;
 }
 .tdl-go.launch {
   transform: scale(0.97);
@@ -424,7 +424,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   transform: scale(0.4);
   color: #a78bfa;
   font-size: 1.15em !important;
-  transition: width 0.35s var(--plus-ease), opacity 0.25s, transform 0.45s var(--plus-spring) !important;
+  transition: width 0.21s var(--plus-ease), opacity 0.15s, transform 0.27s var(--plus-spring) !important;
 }
 #plus-tdl-button.visible {
   width: 36px;
@@ -451,7 +451,7 @@ body.plus-animations #findinpage-bar:not([hidden]) {
   background: rgba(250, 250, 252, 0.98);
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   transform: translateY(100%);
-  transition: transform 0.4s var(--plus-ease);
+  transition: transform 0.24s var(--plus-ease);
 }
 .dark-mode #plus-tdl-tray {
   background: rgb(30, 32, 38);
@@ -470,7 +470,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   min-width: 200px;
   font-size: 12px;
   opacity: 0.8;
-  transition: opacity 0.4s, transform 0.4s var(--plus-ease);
+  transition: opacity 0.24s, transform 0.24s var(--plus-ease);
 }
 .tdl-setup span { font-size: 12px; }
 .tdl-setup.finished { opacity: 0; transform: translateY(10px); }
@@ -491,7 +491,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   border-radius: 10px;
   font-size: 17px;
   opacity: 0.6;
-  transition: opacity 0.2s, background 0.2s, transform 0.3s var(--plus-spring);
+  transition: opacity 0.12s, background 0.12s, transform 0.18s var(--plus-spring);
 }
 .tdl-folder:hover { opacity: 1; background: rgba(127, 127, 127, 0.15); transform: scale(1.08); }
 
@@ -507,7 +507,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   background: rgba(127, 127, 127, 0.1);
   overflow: hidden;
   cursor: default;
-  transition: transform 0.45s var(--plus-spring), opacity 0.3s, flex-basis 0.3s var(--plus-ease), margin 0.3s var(--plus-ease), background 0.3s;
+  transition: transform 0.27s var(--plus-spring), opacity 0.18s, flex-basis 0.18s var(--plus-ease), margin 0.18s var(--plus-ease), background 0.18s;
 }
 .tdl-card.entering {
   opacity: 0;
@@ -528,7 +528,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   background: rgba(239, 68, 68, 0.14);
 }
 .tdl-card.shake {
-  animation: plus-shake 0.45s;
+  animation: plus-shake 0.27s;
 }
 @keyframes plus-shake {
   20%, 60% { transform: translateX(-5px); }
@@ -559,14 +559,14 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   stroke-linecap: round;
   stroke-dasharray: 97.4;
   stroke-dashoffset: 97.4;
-  transition: stroke-dashoffset 0.5s var(--plus-ease), stroke 0.4s;
+  transition: stroke-dashoffset 0.3s var(--plus-ease), stroke 0.24s;
 }
 .tdl-card[data-status="starting"] .tdl-ring svg {
-  animation: plus-spin 1s linear infinite;
+  animation: plus-spin 0.6s linear infinite;
 }
 .tdl-card[data-status="starting"] .tdl-ring .fg { stroke-dashoffset: 70; }
 .tdl-card[data-status="processing"] .tdl-ring .fg { stroke: #f59e0b; }
-.tdl-card[data-status="processing"] .tdl-ring svg { animation: plus-pulse 1s ease-in-out infinite; }
+.tdl-card[data-status="processing"] .tdl-ring svg { animation: plus-pulse 0.6s ease-in-out infinite; }
 .tdl-card[data-status="done"] .tdl-ring .fg { stroke: #22c55e; }
 .tdl-card[data-status="error"] .tdl-ring .fg { stroke: #ef4444; stroke-dashoffset: 0; }
 @keyframes plus-spin { to { transform: rotate(270deg); } }
@@ -574,7 +574,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
 
 .tdl-ring i {
   font-size: 15px;
-  transition: transform 0.4s var(--plus-spring), opacity 0.25s;
+  transition: transform 0.24s var(--plus-spring), opacity 0.15s;
 }
 .tdl-ring .tdl-done-icon {
   position: absolute;
@@ -598,7 +598,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   box-shadow:
     0 -22px 0 -2px #22c55e, 19px -11px 0 -2px #a78bfa, 19px 11px 0 -2px #f59e0b,
     0 22px 0 -2px #ec4899, -19px 11px 0 -2px #38bdf8, -19px -11px 0 -2px #facc15;
-  animation: plus-burst 0.7s var(--plus-ease) forwards;
+  animation: plus-burst 0.42s var(--plus-ease) forwards;
   pointer-events: none;
 }
 @keyframes plus-burst {
@@ -630,7 +630,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   height: 26px;
   border-radius: 8px;
   opacity: 0.45;
-  transition: opacity 0.2s, background 0.2s, transform 0.3s var(--plus-spring);
+  transition: opacity 0.12s, background 0.12s, transform 0.18s var(--plus-spring);
 }
 .tdl-action:hover {
   opacity: 1;
@@ -649,7 +649,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   background: linear-gradient(90deg, #8b5cf6, #ec4899);
   transform-origin: left;
   transform: scaleX(0);
-  transition: transform 0.5s var(--plus-ease);
+  transition: transform 0.3s var(--plus-ease);
 }
 .tdl-card .tdl-bar {
   position: absolute;
@@ -662,7 +662,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
 .tdl-card[data-status="downloading"] .tdl-bar div {
   background-size: 200% 100%;
   background-image: linear-gradient(90deg, #8b5cf6, #ec4899, #8b5cf6);
-  animation: plus-shimmer 1.6s linear infinite;
+  animation: plus-shimmer 0.96s linear infinite;
 }
 @keyframes plus-shimmer {
   from { background-position: 200% 0; }
@@ -682,14 +682,14 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   background: rgba(127, 127, 127, 0.12);
-  transition: background 0.3s, color 0.3s, transform 0.3s var(--plus-spring);
+  transition: background 0.18s, color 0.18s, transform 0.18s var(--plus-spring);
   vertical-align: top;
 }
 #plus-ram-meter span { font-size: 12px; }
 #plus-ram-meter:hover { transform: scale(1.05); }
 #plus-ram-meter[data-level="mid"] { background: rgba(245, 158, 11, 0.2); }
 #plus-ram-meter[data-level="high"] { background: rgba(239, 68, 68, 0.25); }
-#plus-ram-meter.tick span { animation: plus-tick 0.4s var(--plus-ease); }
+#plus-ram-meter.tick span { animation: plus-tick 0.24s var(--plus-ease); }
 @keyframes plus-tick {
   from { opacity: 0.3; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
@@ -712,9 +712,9 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   padding: 5px 6px;
   border-radius: 8px;
   overflow: hidden;
-  animation: plus-item-in 0.35s var(--plus-ease) both;
+  animation: plus-item-in 0.21s var(--plus-ease) both;
   animation-delay: calc(var(--i) * 25ms);
-  transition: opacity 0.3s, transform 0.3s var(--plus-ease);
+  transition: opacity 0.18s, transform 0.18s var(--plus-ease);
 }
 .mem-row::before {
   content: "";
@@ -727,8 +727,8 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   z-index: -1;
   border-radius: 8px;
   transform-origin: left;
-  animation: plus-grow 0.6s var(--plus-ease) both;
-  animation-delay: calc(var(--i) * 25ms + 0.1s);
+  animation: plus-grow 0.36s var(--plus-ease) both;
+  animation-delay: calc(var(--i) * 25ms + 0.08s);
 }
 @keyframes plus-grow {
   from { transform: scaleX(0); }
@@ -745,7 +745,7 @@ body:not(.plus-animations) #plus-tdl-tray { transition: none; }
   padding: 8px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.08);
-  transition: background 0.2s;
+  transition: background 0.12s;
 }
 .mem-all:hover { background: rgba(255, 255, 255, 0.15); }
 
@@ -761,7 +761,7 @@ body.plus-game-mode #navbar::after {
   border-radius: 6px;
   color: #fff;
   background: linear-gradient(90deg, #22c55e, #16a34a);
-  animation: plus-pop 0.4s var(--plus-spring);
+  animation: plus-pop 0.24s var(--plus-spring);
   pointer-events: none;
 }
 
@@ -788,14 +788,14 @@ body.plus-task-isolated #switch-task-button::after {
   align-items: center;
   justify-content: center;
   background: rgba(127, 127, 127, 0.15);
-  animation: plus-fade-in 0.3s;
+  animation: plus-fade-in 0.18s;
 }
 #plus-split-divider .grip {
   width: 2px;
   height: 36px;
   border-radius: 2px;
   background: rgba(127, 127, 127, 0.6);
-  transition: height 0.3s var(--plus-spring), background 0.2s;
+  transition: height 0.18s var(--plus-spring), background 0.12s;
 }
 #plus-split-divider:hover .grip,
 #plus-split-divider.dragging .grip {
@@ -839,7 +839,7 @@ body.plus-vertical-tabs #plus-vtabs {
   z-index: 2;
   border-right: 1px solid rgba(127, 127, 127, 0.18);
   overflow: hidden;
-  animation: plus-sidebar-in 0.4s var(--plus-ease);
+  animation: plus-sidebar-in 0.24s var(--plus-ease);
 }
 @keyframes plus-sidebar-in {
   from { transform: translateX(-30px); opacity: 0; }
@@ -901,7 +901,7 @@ body.plus-vertical-tabs #plus-vtabs-title {
   white-space: nowrap;
   border-radius: 8px;
   margin: 4px 0;
-  transition: background 0.2s;
+  transition: background 0.12s;
 }
 body.plus-vertical-tabs #plus-vtabs-title:hover {
   background: rgba(127, 127, 127, 0.1);
@@ -931,7 +931,7 @@ body.plus-compact #navbar::before {
   height: 3px;
   background: linear-gradient(90deg, transparent, var(--plus-accent), transparent);
   opacity: 0.6;
-  transition: opacity 0.3s;
+  transition: opacity 0.18s;
 }
 body.plus-compact.plus-compact-revealed #navbar::before {
   opacity: 0;
@@ -968,7 +968,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   opacity: 0;
   transform: scale(0.4);
   font-size: 1.1em !important;
-  transition: width 0.35s var(--plus-ease), opacity 0.25s, transform 0.45s var(--plus-spring) !important;
+  transition: width 0.21s var(--plus-ease), opacity 0.15s, transform 0.27s var(--plus-spring) !important;
 }
 #plus-ext-button.visible {
   width: 36px;
@@ -976,7 +976,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   transform: none;
 }
 #plus-ext-button.bump {
-  animation: plus-bump 0.6s var(--plus-spring);
+  animation: plus-bump 0.36s var(--plus-spring);
 }
 @keyframes plus-bump {
   30% { transform: scale(1.35) rotate(-12deg); color: var(--plus-accent); }
@@ -1000,7 +1000,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
   opacity: 0;
   vertical-align: top;
-  transition: max-width 0.45s var(--plus-ease), padding 0.45s var(--plus-ease), opacity 0.3s, transform 0.3s var(--plus-spring), background 0.3s;
+  transition: max-width 0.27s var(--plus-ease), padding 0.27s var(--plus-ease), opacity 0.18s, transform 0.18s var(--plus-spring), background 0.18s;
 }
 #plus-cws-add span { font-size: 12.5px; font-weight: 600; }
 #plus-cws-add.visible {
@@ -1016,9 +1016,9 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   cursor: default;
 }
 #plus-cws-add.installed i::before { content: "\2713"; font-style: normal; }
-#plus-cws-add.busy i { animation: plus-spin 0.9s linear infinite; }
-#plus-cws-add.success { animation: plus-bump 0.6s var(--plus-spring); }
-#plus-cws-add.failed { animation: plus-shake 0.45s; }
+#plus-cws-add.busy i { animation: plus-spin 0.54s linear infinite; }
+#plus-cws-add.success { animation: plus-bump 0.36s var(--plus-spring); }
+#plus-cws-add.failed { animation: plus-shake 0.27s; }
 
 #plus-ext-popover {
   width: 340px;
@@ -1040,9 +1040,9 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   padding: 6px;
   border-radius: 10px;
   cursor: pointer;
-  animation: plus-item-in 0.35s var(--plus-ease) both;
+  animation: plus-item-in 0.21s var(--plus-ease) both;
   animation-delay: calc(var(--i) * 30ms);
-  transition: background 0.2s, opacity 0.3s, transform 0.3s var(--plus-ease);
+  transition: background 0.12s, opacity 0.18s, transform 0.18s var(--plus-ease);
 }
 .ext-row:hover { background: rgba(255, 255, 255, 0.08); }
 .ext-row.gone { opacity: 0; transform: translateX(24px); }
@@ -1056,7 +1056,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   justify-content: center;
   background: rgba(255, 255, 255, 0.08);
   font-weight: 700;
-  transition: transform 0.35s var(--plus-spring);
+  transition: transform 0.21s var(--plus-spring);
 }
 .ext-row:hover .ext-icon { transform: scale(1.12) rotate(-4deg); }
 .ext-icon img { width: 20px; height: 20px; }
@@ -1075,7 +1075,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   height: 26px;
   border-radius: 7px;
   opacity: 0.45;
-  transition: opacity 0.2s, background 0.2s;
+  transition: opacity 0.12s, background 0.12s;
 }
 .ext-row button:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
 .ext-row .ext-remove.armed { opacity: 1; background: rgba(239, 68, 68, 0.45); }
@@ -1089,7 +1089,7 @@ body.plus-compact.plus-vertical-tabs #plus-vtabs {
   padding: 7px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.08);
-  transition: background 0.2s;
+  transition: background 0.12s;
 }
 .ext-footer button:hover { background: rgba(255, 255, 255, 0.15); }
 #plus-dl-history { width: 380px; max-height: 70vh; overflow-y: auto; }
@@ -1139,7 +1139,7 @@ body.plus-animations .searchbar-item:hover {
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
   transform: translateY(-4px) scale(0.98);
-  transition: opacity 0.14s ease-out, transform 0.18s var(--plus-ease);
+  transition: opacity 0.08s ease-out, transform 0.11s var(--plus-ease);
 }
 .plus-popover.open { transform: none; }
 
@@ -1248,7 +1248,7 @@ body.plus-compact #navbar::before {
   padding: 9px 0 7px;
   border-radius: 7px;
   color: inherit;
-  transition: background 0.12s;
+  transition: background 0.08s;
 }
 .pm-tile i { font-size: 18px; }
 .pm-tile span { font-size: 11.5px; opacity: 0.8; }
@@ -1273,7 +1273,7 @@ body.plus-compact #navbar::before {
   height: 26px;
   min-width: 30px;
   color: inherit;
-  transition: background 0.12s;
+  transition: background 0.08s;
 }
 .pm-zoom-controls button:hover { background: var(--pm-hover); }
 .pm-zoom-value { min-width: 52px !important; font-variant-numeric: tabular-nums; border-left: 1px solid var(--pm-border) !important; border-right: 1px solid var(--pm-border) !important; }
@@ -1306,7 +1306,7 @@ body.plus-compact #navbar::before {
   border-radius: 6px;
   color: inherit;
   text-align: left;
-  transition: background 0.1s;
+  transition: background 0.08s;
 }
 .pm-item i { width: 16px; font-size: 15px; opacity: 0.75; text-align: center; }
 .pm-item:hover, .pm-item:focus-visible { background: var(--pm-hover); outline: none; }
@@ -1322,7 +1322,7 @@ body.dark-mode .pm-item.danger:hover { color: #f87171; }
   height: 18px;
   border-radius: 9px;
   background: rgba(127, 127, 127, 0.35);
-  transition: background 0.18s;
+  transition: background 0.11s;
   flex-shrink: 0;
 }
 .pm-switch::after {
@@ -1335,7 +1335,7 @@ body.dark-mode .pm-item.danger:hover { color: #f87171; }
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.2s var(--plus-ease);
+  transition: transform 0.12s var(--plus-ease);
 }
 .pm-toggle.on .pm-switch { background: var(--plus-accent); }
 .pm-toggle.on .pm-switch::after { transform: translateX(12px); }
@@ -1413,7 +1413,7 @@ body.plus-compact #switch-task-button {
   background: none !important;
   box-shadow: none;
   opacity: 0;
-  transition: width 0.2s var(--plus-ease), opacity 0.2s;
+  transition: width 0.12s var(--plus-ease), opacity 0.12s;
 }
 #plus-cws-add.visible {
   opacity: 1;
@@ -1430,7 +1430,7 @@ body.plus-compact #switch-task-button {
   font-size: 12px;
   opacity: 0.65;
   gap: 4px;
-  transition: opacity 0.15s;
+  transition: opacity 0.09s;
 }
 #plus-ram-meter:hover { opacity: 1; transform: none; }
 #plus-ram-meter i { display: none; }
@@ -1456,7 +1456,7 @@ body.plus-compact #switch-task-button {
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--pm-border);
-  transition: background 0.15s;
+  transition: background 0.09s;
 }
 .imp-row > i { font-size: 18px; opacity: 0.7; }
 .imp-row.busy { background: var(--pm-hover); }
@@ -1473,7 +1473,7 @@ body.plus-compact #switch-task-button {
   border-radius: 6px;
   color: var(--pm-bg);
   background: var(--pm-fg);
-  transition: opacity 0.15s;
+  transition: opacity 0.09s;
 }
 .imp-go:hover { opacity: 0.85; }
 .imp-go:disabled { opacity: 0.5; }
@@ -1490,7 +1490,7 @@ body.plus-compact #switch-task-button {
   height: 36px;
   font-size: 1.05em !important;
   color: inherit;
-  transition: width 0.2s var(--plus-ease), opacity 0.2s;
+  transition: width 0.12s var(--plus-ease), opacity 0.12s;
 }
 #plus-shield-button.visible { width: 32px; opacity: 1; }
 #plus-shield-button.off { opacity: 0.4; }

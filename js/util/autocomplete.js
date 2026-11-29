@@ -83,13 +83,17 @@ function autocompleteURL(input, url) {
   ]
     .map(completion => [completion[0], completion[1] ? completion[1].toString() : null])
 
-  // Min+: like Chrome/Brave, only fill in the site name (chess.com), not a whole page you visited once
-  // (chess.com/game/188174563180). Paths are completed once you start typing one.
+  // Min+: Brave-style. Only ever fill in the site name (chess.com), never a page you happened to visit
+  // (chess.com/game/188174563180). Once you type a "/" you're typing a page yourself, so nothing is filled in;
+  // pick a page from the list below instead.
   var typed = input.value.substring(0, input.selectionStart)
-  if (typed.indexOf('/') === -1) {
-    var bareHost = hostname.replace(/^www\./, '') + (urlObj.port ? ':' + urlObj.port : '')
-    possibleAutocompletions = possibleAutocompletions.slice(0, 1).concat([[bareHost, urlObj.protocol + '//' + bareHost + '/']])
+  if (typed.indexOf('/') !== -1) {
+    input.removeAttribute('data-autocomplete-text')
+    input.removeAttribute('data-autocomplete-ref')
+    return -1
   }
+  var bareHost = hostname.replace(/^www\./, '') + (urlObj.port ? ':' + urlObj.port : '')
+  possibleAutocompletions = possibleAutocompletions.slice(0, 1).concat([[bareHost, urlObj.protocol + '//' + bareHost + '/']])
 
   var autocompleteResult = autocomplete(input, possibleAutocompletions)
 

@@ -1,11 +1,48 @@
 /* Min+ page-side helpers: SponsorBlock skipping and the JSON viewer */
 
+/* captcha / "are you human" frames get the browser exactly as it is: any change there can look like a bot */
+const plusCaptchaFrame = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/.test(window.location.hostname) ||
+  /^\/recaptcha\//.test(window.location.pathname)
+
 /* "Sign in with Google" (and other FedCM logins) can't work in Electron: it has no FedCM UI, so
    navigator.credentials.get() fails and the button does nothing. Hiding FedCM makes sites fall back
    to the normal login popup. */
-try {
-  electron.webFrame.executeJavaScript('try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}')
-} catch (e) {}
+if (!plusCaptchaFrame) {
+  try {
+    electron.webFrame.executeJavaScript('try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}')
+  } catch (e) {}
+}
+
+/* Passkey "autofill" (WebAuthn conditional mediation) isn't supported here: on Windows Chromium hands it to
+   Windows Hello, which pops the "choose a passkey" window every time a login field is filled (Roblox does this).
+   Report it as unavailable, and let such requests wait silently the way Chrome's do when you don't pick a passkey.
+   Clicking a site's own "use a passkey" button still works. */
+if (!plusCaptchaFrame) {
+  try {
+    electron.webFrame.executeJavaScript(`(function () {
+    // keep patched functions looking like the browser's own (some bot checks look at this)
+    const nativeLike = (fn, name) => { try { Object.defineProperty(fn, 'toString', { value: () => 'function ' + name + '() { [native code] }' }) } catch (e) {} return fn }
+    if (window.PublicKeyCredential) {
+      try { PublicKeyCredential.isConditionalMediationAvailable = nativeLike(function () { return Promise.resolve(false) }, 'isConditionalMediationAvailable') } catch (e) {}
+      if (PublicKeyCredential.getClientCapabilities) {
+        const orig = PublicKeyCredential.getClientCapabilities.bind(PublicKeyCredential)
+        try { PublicKeyCredential.getClientCapabilities = nativeLike(function () { return orig().then(c => Object.assign({}, c, { conditionalGet: false, conditionalCreate: false })) }, 'getClientCapabilities') } catch (e) {}
+      }
+    }
+    if (navigator.credentials && navigator.credentials.get) {
+      const origGet = navigator.credentials.get.bind(navigator.credentials)
+      navigator.credentials.get = nativeLike(function get (options) {
+        if (options && options.mediation === 'conditional' && options.publicKey) {
+          return new Promise((resolve, reject) => {
+            if (options.signal) options.signal.addEventListener('abort', () => reject(options.signal.reason || new DOMException('Aborted', 'AbortError')))
+          })
+        }
+        return origGet(options)
+      }, 'get')
+    }
+  })()`)
+  } catch (e) {}
+}
 
 /* On Google's sign-in page Min sends a Firefox user agent (Google blocks sign-in from embedded Chromium).
    Make the page's JavaScript see Firefox too, otherwise the mismatch gets flagged as "not secure". */

@@ -76,20 +76,27 @@
      costs tens of MB. Low memory mode shares processes per site and skips the spare one. */
   // one-time switch to lighter defaults (users kept running into 1+ GB). Everything stays changeable in Preferences.
   if (!settings.get('plusLeanDefaults')) {
-    settings.set('plusMemory', Object.assign({ freeClosedTabs: true, unloadOtherTasks: true }, settings.get('plusMemory') || {}, { lowMemory: true, otherTasksMinutes: 15 }))
+    settings.set('plusMemory', Object.assign({ freeClosedTabs: true, unloadOtherTasks: true }, settings.get('plusMemory') || {}, { otherTasksMinutes: 15 }))
     settings.set('plusTabSleep', Object.assign({ ramMeter: false }, settings.get('plusTabSleep') || {}, { enabled: true, minutes: 10, keepAudible: true }))
     // sites like TikTok start muted when autoplay with sound is blocked
     if (settings.get('enableAutoplay') === undefined) settings.set('enableAutoplay', true)
     settings.set('plusLeanDefaults', true)
   }
 
+  // low memory mode barely saved anything in testing (sites are what use the RAM), but sharing processes made
+  // pages feel slower and can upset captcha checks. Turn it back off once; the memory limit does the real work.
+  if (!settings.get('plusLeanDefaults2')) {
+    settings.set('plusMemory', Object.assign({}, settings.get('plusMemory') || {}, { lowMemory: false }))
+    settings.set('plusLeanDefaults2', true)
+  }
+
   const memoryCfg = settings.get('plusMemory') || {}
-  // the back/forward cache keeps whole pages alive in memory after you leave them; the spare renderer is a
-  // process kept ready "just in case". Neither is worth the RAM here.
-  app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,BackForwardCache')
   if (memoryCfg.lowMemory) {
     app.commandLine.appendSwitch('process-per-site')
     app.commandLine.appendSwitch('disable-site-isolation-trials')
+    // the back/forward cache keeps pages you left in memory, the spare renderer is a process kept ready for the
+    // next page. Both make things snappier, so they're only turned off in low memory mode.
+    app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,BackForwardCache')
   }
 
   /* ---------- TurboDL (built in: yt-dlp + FFmpeg) ---------- */

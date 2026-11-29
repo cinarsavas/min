@@ -80,7 +80,7 @@ function hidePopover () {
   el.classList.remove('open')
   setTimeout(function () {
     if (!el.classList.contains('open')) el.hidden = true
-  }, 260)
+  }, 160)
   webviews.hidePlaceholder(reason)
 }
 
