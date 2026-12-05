@@ -2,6 +2,12 @@ Min+ is a modded build of [Min](https://github.com/minbrowser/min) 1.35.8 for Wi
 
 **Download:** `Min-Plus-win64.zip` below → extract → run `Min-Plus\Min.exe`. Windows SmartScreen may warn because it isn't signed (More info → Run anyway). It uses the same data folder as Min, so bookmarks and settings carry over.
 
+### New in plus.3
+- **Clipboard protection**: websites can no longer silently put text on your clipboard. A fake "verify you're human" page that copies a PowerShell command for you to paste into Win+R now gets stopped: Min+ keeps your clipboard as it was and asks first, with a red warning when the text looks like a command. Copying text you selected yourself is never asked about. You can always allow a site (Preferences → Min+ → Site permissions).
+- **Notifications work**: sites get an "Allow / Block" bar under the toolbar, and your answer is remembered (Min used to forget it every time the page reloaded). On Windows, Min+ adds itself to the Start menu so Windows actually shows its notifications. Clicking a notification takes you to its tab. Camera/microphone requests use the same bar.
+- **Fixed sites crashing at random**: freeing a closed tab's memory killed its process, but Chromium shares processes between tabs (embedded videos, captchas, sign-in buttons, background workers), so other sites crashed. That's gone. The memory limit also never puts a tab you used in the last 5 minutes to sleep.
+- **Google sign-in "not secure"**: the Firefox disguise on Google's sign-in page now applies before any of Google's own code runs. Before, it sometimes came too late, which is why it only failed some of the time.
+
 ### New in plus.2
 - **"Continue with Google" works** (Pinterest, Snapchat and other sites using Google's sign-in button). It used a Chrome login feature Electron doesn't have; Min+ now makes sites use the normal login window.
 - **Google sign-in "this browser may not be secure"**: Min sends Google a Firefox user agent, but the page could still see Chrome (headers and JavaScript), and that mismatch got flagged. The sign-in page now sees Firefox consistently.

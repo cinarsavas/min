@@ -478,22 +478,11 @@
      Chromium can keep a closed tab's renderer process (and everything it allocated) alive for a while.
      If no other open page uses that process, end it. */
   const freedPids = new Set()
-  global.plusFreeProcess = function (pid) {
-    const cfg = settings.get('plusMemory') || {}
-    if (cfg.freeClosedTabs === false) return
-    setTimeout(function () {
-      const stillUsed = webContents.getAllWebContents().some(function (wc) {
-        try { return !wc.isDestroyed() && wc.getOSProcessId() === pid } catch (e) { return false }
-      })
-      if (stillUsed) return
-      const alive = app.getAppMetrics().some(m => m.pid === pid && m.type === 'Tab')
-      if (!alive) return
-      try {
-        freedPids.add(pid)
-        process.kill(pid)
-      } catch (e) {}
-    }, 1500)
-  }
+  /* Killing a closed tab's renderer process looked like a RAM win, but Chromium shares processes: the same
+     process can still run an iframe (YouTube embeds, captchas, sign-in buttons) or the service worker of a
+     site open in another tab. Killing it made those crash at random. Chromium ends unused processes itself,
+     so this does nothing now. */
+  global.plusFreeProcess = function () {}
   global.plusWasFreed = pid => freedPids.has(pid)
 
   /* ---------- game mode ---------- */
@@ -1256,4 +1245,156 @@
     const result = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: filters || [] })
     return result.canceled ? null : result.filePaths[0]
   })
+})()
+
+/* ---------- Min+: remembered site permissions, clipboard guard, notifications ---------- */
+;(function () {
+  const SITE_KEY = 'plusSitePermissions'
+  const hostOf = h => String(h || '').replace(/^www\./, '').toLowerCase()
+
+  // 'allow' | 'block' | null
+  global.plusSitePerm = function (host, kind) {
+    const all = settings.get(SITE_KEY) || {}
+    const entry = all[hostOf(host)]
+    if (kind === 'clipboard') {
+      const mode = (settings.get('plusClipboard') || {}).mode || 'ask'
+      if (entry && entry.clipboard) return entry.clipboard
+      if (mode === 'allow') return 'allow'
+      if (mode === 'block') return 'block'
+      return null
+    }
+    return entry && entry[kind] ? entry[kind] : null
+  }
+  function setSitePerm (host, kind, value) {
+    const all = Object.assign({}, settings.get(SITE_KEY) || {})
+    const h = hostOf(host)
+    const entry = Object.assign({}, all[h] || {})
+    if (value) entry[kind] = value
+    else delete entry[kind]
+    if (Object.keys(entry).length) all[h] = entry
+    else delete all[h]
+    settings.set(SITE_KEY, all)
+  }
+  ipc.on('plusSitePermission', function (e, data) {
+    if (data && data.host && data.kind) setSitePerm(data.host, data.kind, data.value || null)
+  })
+
+  function sendToAllWindows (channel, data) {
+    windows.getAll().forEach(function (win) {
+      try { sendIPCToWindow(win, channel, data) } catch (err) {}
+    })
+  }
+
+  /* --- clipboard guard --- */
+  const snapshots = new Map() // webContents id -> { text, html, image, time }
+  const pendingClips = new Map()
+  let nextClipId = 1
+  const lastPrompt = new Map() // host -> time, so one site can't flood you with prompts
+
+  const DANGER = /(powershell|pwsh|\bcmd(\.exe)?\b|mshta|rundll32|regsvr32|certutil|bitsadmin|wscript|cscript|\biex\b|invoke-expression|invoke-webrequest|\biwr\b|start-process|frombase64string|-enc(odedcommand)?\s|\bmsiexec\b|\bcurl\b[^\n]*\|\s*(ba)?sh|\bwget\b|\bsh\s+-c\b|\bbash\s+-c\b|%comspec%|\bschtasks\b|\breg\s+add\b|\.(hta|ps1|bat|vbs)\b)/i
+
+  // (Electron's clipboard is asynchronous now: read() / write() / readText() return promises)
+  ipc.on('plusClipSnapshot', async function (e) {
+    try {
+      const [items, text] = await Promise.all([clipboard.read().catch(() => []), clipboard.readText().catch(() => '')])
+      snapshots.set(e.sender.id, { items: items, text: text, time: Date.now() })
+    } catch (err) {}
+    e.returnValue = true
+  })
+
+  const squash = s => String(s || '').replace(/\s+/g, ' ').trim()
+  const letters = s => String(s || '').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase()
+
+  ipc.on('plusClipCheck', async function (e, data) {
+    const senderId = e.sender.id
+    const snap = snapshots.get(senderId)
+    snapshots.delete(senderId)
+    if (!snap || Date.now() - snap.time > 5000) return
+    let now
+    try { now = await clipboard.readText() } catch (err) { return }
+    if (now === snap.text) return // nothing was written
+
+    // you copied what you had selected: that's always fine
+    if (data.expected && (squash(now) === squash(data.expected) || (letters(now) && letters(now) === letters(data.expected)))) return
+
+    const host = hostOf(data.host)
+    const decision = global.plusSitePerm(host, 'clipboard')
+    if (decision === 'allow') return
+
+    // put back what was there before
+    try {
+      if (snap.items && snap.items.length) await clipboard.write(snap.items)
+      else if (snap.text) await clipboard.writeText(snap.text)
+      else clipboard.clear()
+    } catch (err) {
+      try { if (snap.text) await clipboard.writeText(snap.text); else clipboard.clear() } catch (err2) {}
+    }
+
+    const danger = DANGER.test(now)
+    if (decision === 'block') {
+      sendToAllWindows('plusClipBlocked', { host: host, danger: danger })
+      return
+    }
+    const last = lastPrompt.get(host) || 0
+    if (Date.now() - last < 1500) return
+    lastPrompt.set(host, Date.now())
+
+    const id = nextClipId++
+    pendingClips.set(id, { text: now, host: host })
+    setTimeout(() => pendingClips.delete(id), 10 * 60 * 1000)
+    sendToAllWindows('plusClipPrompt', {
+      id: id,
+      host: host,
+      tabId: getTabIDFromWebContents(e.sender),
+      preview: now.length > 400 ? now.slice(0, 400) + '…' : now,
+      lines: now.split('\n').length,
+      danger: danger
+    })
+  })
+
+  ipc.on('plusClipDecision', function (e, data) {
+    const pending = pendingClips.get(data.id)
+    if (!pending) return
+    pendingClips.delete(data.id)
+    if (data.allow) clipboard.writeText(pending.text).catch(() => {})
+    if (data.remember) setSitePerm(pending.host, 'clipboard', data.allow ? 'allow' : 'block')
+  })
+
+  /* --- notifications --- */
+  ipc.on('plusNotificationClick', function (e) {
+    const tabId = getTabIDFromWebContents(e.sender)
+    if (tabId) sendToAllWindows('plusFocusTab', { tabId: tabId })
+  })
+  ipc.on('plusFocusWindow', function (e) {
+    let win = null
+    try { const w = windows.windowFromContents(e.sender); win = w && w.win && !w.win.isDestroyed() ? w.win : null } catch (err) {}
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
+
+  // Windows only shows notifications for apps it knows: an app ID plus a Start menu shortcut with that ID.
+  // The portable zip has no installer, so Min+ creates the shortcut itself (it's also a handy Start menu entry).
+  if (process.platform === 'win32') {
+    const appId = 'Min.Plus.Browser'
+    try { app.setAppUserModelId(appId) } catch (e) {}
+    app.whenReady().then(function () {
+      try {
+        const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Min+.lnk')
+        let current = null
+        try { current = shell.readShortcutLink(lnk) } catch (e) {}
+        if (!current || current.target !== process.execPath || current.appUserModelId !== appId) {
+          shell.writeShortcutLink(lnk, current ? 'replace' : 'create', {
+            target: process.execPath,
+            cwd: path.dirname(process.execPath),
+            appUserModelId: appId,
+            description: 'Min+ web browser',
+            icon: process.execPath,
+            iconIndex: 0
+          })
+        }
+      } catch (e) {}
+    })
+  }
 })()

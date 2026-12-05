@@ -117,6 +117,24 @@ function pagePermissionRequestHandler (webContents, permission, callback, detail
   Other permissions aren't supported for now to simplify the UI
   */
   if (['media', 'notifications', 'pointerLock'].includes(permission)) {
+    // Min+: decisions you made with "Allow" / "Block" are remembered per site
+    const plusStored = global.plusSitePerm ? global.plusSitePerm(requestOrigin, permission) : null
+    if (plusStored === 'block') {
+      callback(false)
+      return
+    }
+    if (plusStored === 'allow' && !isPermissionGrantedForOrigin(requestOrigin, permission, details)) {
+      grantedPermissions.push({
+        permissionId: nextPermissionId++,
+        tabId: getTabIDFromWebContents(webContents),
+        contents: webContents,
+        origin: requestOrigin,
+        permission: permission,
+        details: permission === 'media' ? Object.assign({}, details, { mediaTypes: ['audio', 'video'] }) : details,
+        granted: true
+      })
+      sendPermissionsToRenderers()
+    }
     /*
     If permission was previously granted for this origin in a different tab, new requests should be allowed
     */
@@ -200,6 +218,12 @@ function pagePermissionCheckHandler (webContents, permission, requestingOrigin, 
     return false
   }
 
+  if (global.plusSitePerm && ['media', 'notifications', 'pointerLock'].includes(permission)) {
+    const plusStored = global.plusSitePerm(requestHostname, permission)
+    if (plusStored === 'allow') return true
+    if (plusStored === 'block') return false
+  }
+
   return isPermissionGrantedForOrigin(requestHostname, permission, details)
 }
 
@@ -211,6 +235,18 @@ app.once('ready', function () {
 app.on('session-created', function (session) {
   session.setPermissionRequestHandler(pagePermissionRequestHandler)
   session.setPermissionCheckHandler(pagePermissionCheckHandler)
+})
+
+// Min+: "Block" / "Not now" on a permission prompt
+ipc.on('plusPermissionDenied', function (e, permissionId) {
+  for (var i = 0; i < pendingPermissions.length; i++) {
+    if (permissionId && pendingPermissions[i].permissionId === permissionId) {
+      try { pendingPermissions[i].callback(false) } catch (err) {}
+      pendingPermissions.splice(i, 1)
+      sendPermissionsToRenderers()
+      break
+    }
+  }
 })
 
 ipc.on('permissionGranted', function (e, permissionId) {

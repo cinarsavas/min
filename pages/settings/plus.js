@@ -14,10 +14,22 @@
     plusAnimations: { enabled: true, speed: 1 },
     plusSiteCSS: { enabled: true, rules: '' },
     plusExtensions: { enabled: true },
+    plusClipboard: { mode: 'ask' },
+    plusSitePermissions: {},
     plusSync: { folder: '', auto: false, includeTabs: true, includeHistory: true, includeMedia: true, deviceName: '' }
   }
 
   const SECTIONS = [
+    {
+      title: 'Site permissions',
+      icon: 'carbon:locked',
+      key: 'plusClipboard',
+      desc: 'Pages can silently put text on your clipboard, like a fake "verify you\'re human" page that copies a PowerShell command and tells you to paste it into Win+R. Min+ keeps your clipboard as it was and asks you first. Copying text you selected yourself is never asked about.',
+      fields: [
+        { name: 'mode', type: 'select', label: 'When a site wants to change your clipboard', options: [['ask', 'Ask me (recommended)'], ['allow', 'Always allow'], ['block', 'Always block']] },
+        { name: '_sites', type: 'sitelist', label: 'Answers you\'ve given to sites' }
+      ]
+    },
     {
       title: 'Default browser',
       icon: 'carbon:application-web',
@@ -62,7 +74,6 @@
       desc: 'Most of Min\'s memory is used by the websites themselves. These free it sooner. Low memory mode costs some isolation between sites.',
       fields: [
         { name: 'lowMemory', type: 'toggle', label: 'Low memory mode: share processes between tabs of the same site (restart needed)' },
-        { name: 'freeClosedTabs', type: 'toggle', label: 'Free a closed tab\'s memory right away' },
         { name: 'unloadOtherTasks', type: 'toggle', label: 'Unload pages in other tasks you haven\'t used for a while' },
         { name: 'otherTasksMinutes', type: 'number', label: 'After this many minutes', min: 5, max: 600, dep: 'unloadOtherTasks' }
       ]
@@ -184,7 +195,7 @@
   ]
 
   // order on the page: everyday things first, optional extras after
-  const ORDER = ['Sync', 'Default browser', 'TurboDL', 'Chrome extensions', 'Layout', 'Animations', 'Custom CSS for sites',
+  const ORDER = ['Sync', 'Site permissions', 'Default browser', 'TurboDL', 'Chrome extensions', 'Layout', 'Animations', 'Custom CSS for sites',
     'Memory', 'Tab sleeping', 'Game mode', 'DPI bypass', 'Video tools', 'Command palette', 'Problems']
 
   const container = document.getElementById('plus-settings-body')
@@ -223,6 +234,37 @@
         const row = document.createElement('div')
         row.className = 'setting-section'
         const id = 'plus-' + section.key + '-' + f.name
+
+        if (f.type === 'sitelist') {
+          const KIND = { notifications: 'Notifications', media: 'Camera/microphone', pointerLock: 'Mouse lock', clipboard: 'Clipboard' }
+          const sites = values.plusSitePermissions || {}
+          const hosts = Object.keys(sites).sort()
+          const title = document.createElement('div')
+          title.textContent = f.label + (hosts.length ? '' : ': none yet')
+          row.appendChild(title)
+          hosts.forEach(function (host) {
+            Object.keys(sites[host]).forEach(function (kind) {
+              const line = document.createElement('div')
+              line.className = 'plus-site-perm'
+              line.textContent = host + ' · ' + (KIND[kind] || kind) + ': ' + (sites[host][kind] === 'allow' ? 'allowed' : 'blocked') + '  '
+              const a = document.createElement('a')
+              a.href = '#'
+              a.className = 'plus-link'
+              a.textContent = 'Forget'
+              a.addEventListener('click', function (e) {
+                e.preventDefault()
+                delete sites[host][kind]
+                if (!Object.keys(sites[host]).length) delete sites[host]
+                settings.set('plusSitePermissions', sites)
+                render()
+              })
+              line.appendChild(a)
+              row.appendChild(line)
+            })
+          })
+          box.appendChild(row)
+          return
+        }
 
         if (f.type === 'button') {
           const a = document.createElement('a')

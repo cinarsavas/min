@@ -60,6 +60,8 @@ const perf = {
       task.tabs.forEach(function (tab) {
         if (!tab.hasWebContents || !tab.url || tab.id === tabs.getSelected()) return
         if (cfg.keepAudible && tab.hasAudio && !tab.muted) return
+        // never a tab you were just looking at: reloading it a minute later feels like a crash
+        if (Date.now() - (tab.lastActivity || 0) < 5 * 60 * 1000) return
         candidates.push(tab)
       })
     })

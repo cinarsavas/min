@@ -236,3 +236,5 @@ html {
 .plus-section .plus-link {
   display: inline-block;
 }
+
+.plus-site-perm { margin: 4px 0 0 2px; font-size: 0.95em; }

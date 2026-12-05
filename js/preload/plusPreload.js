@@ -1,69 +1,143 @@
-/* Min+ page-side helpers: SponsorBlock skipping and the JSON viewer */
+/* Min+ page-side helpers: page fixes, clipboard guard, notification clicks, SponsorBlock and the JSON viewer */
 
 /* captcha / "are you human" frames get the browser exactly as it is: any change there can look like a bot */
 const plusCaptchaFrame = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/.test(window.location.hostname) ||
   /^\/recaptcha\//.test(window.location.pathname)
 
-/* "Sign in with Google" (and other FedCM logins) can't work in Electron: it has no FedCM UI, so
-   navigator.credentials.get() fails and the button does nothing. Hiding FedCM makes sites fall back
-   to the normal login popup. */
-if (!plusCaptchaFrame) {
+/* Runs a function in the page's own JavaScript world *before* any of the page's scripts.
+   (webFrame.executeJavaScript is queued and can run after the page's first scripts, which made these
+   fixes work only some of the time.) */
+function plusInMainWorld (func, args) {
   try {
-    electron.webFrame.executeJavaScript('try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}')
+    if (electron.contextBridge && electron.contextBridge.executeInMainWorld) {
+      electron.contextBridge.executeInMainWorld({ func: func, args: args || [] })
+      return
+    }
+  } catch (e) {}
+  try {
+    electron.webFrame.executeJavaScript('(' + func.toString() + ').apply(null, ' + JSON.stringify(args || []) + ')')
   } catch (e) {}
 }
 
-/* Passkey "autofill" (WebAuthn conditional mediation) isn't supported here: on Windows Chromium hands it to
-   Windows Hello, which pops the "choose a passkey" window every time a login field is filled (Roblox does this).
-   Report it as unavailable, and let such requests wait silently the way Chrome's do when you don't pick a passkey.
-   Clicking a site's own "use a passkey" button still works. */
 if (!plusCaptchaFrame) {
-  try {
-    electron.webFrame.executeJavaScript(`(function () {
-    // keep patched functions looking like the browser's own (some bot checks look at this)
-    const nativeLike = (fn, name) => { try { Object.defineProperty(fn, 'toString', { value: () => 'function ' + name + '() { [native code] }' }) } catch (e) {} return fn }
+  plusInMainWorld(function () {
+    // patched functions keep looking like the browser's own (some bot checks look at this)
+    const nativeLike = function (fn, name) {
+      try { Object.defineProperty(fn, 'toString', { value: function () { return 'function ' + name + '() { [native code] }' } }) } catch (e) {}
+      return fn
+    }
+
+    /* "Sign in with Google" (and other FedCM logins) can't work in Electron: it has no FedCM UI, so
+       navigator.credentials.get() fails and the button does nothing. Hiding FedCM makes sites fall back
+       to the normal login popup. */
+    try { delete window.IdentityCredential; delete window.IdentityProvider } catch (e) {}
+
+    /* Passkey "autofill" (WebAuthn conditional mediation): on Windows Chromium hands it to Windows Hello, which
+       pops the "choose a passkey" window whenever a login form is filled (Roblox does this). Report it as
+       unavailable, and let such requests wait silently like Chrome's do. A site's own passkey button still works. */
     if (window.PublicKeyCredential) {
       try { PublicKeyCredential.isConditionalMediationAvailable = nativeLike(function () { return Promise.resolve(false) }, 'isConditionalMediationAvailable') } catch (e) {}
       if (PublicKeyCredential.getClientCapabilities) {
-        const orig = PublicKeyCredential.getClientCapabilities.bind(PublicKeyCredential)
-        try { PublicKeyCredential.getClientCapabilities = nativeLike(function () { return orig().then(c => Object.assign({}, c, { conditionalGet: false, conditionalCreate: false })) }, 'getClientCapabilities') } catch (e) {}
+        const origCaps = PublicKeyCredential.getClientCapabilities.bind(PublicKeyCredential)
+        try { PublicKeyCredential.getClientCapabilities = nativeLike(function () { return origCaps().then(function (c) { return Object.assign({}, c, { conditionalGet: false, conditionalCreate: false }) }) }, 'getClientCapabilities') } catch (e) {}
       }
     }
     if (navigator.credentials && navigator.credentials.get) {
       const origGet = navigator.credentials.get.bind(navigator.credentials)
       navigator.credentials.get = nativeLike(function get (options) {
         if (options && options.mediation === 'conditional' && options.publicKey) {
-          return new Promise((resolve, reject) => {
-            if (options.signal) options.signal.addEventListener('abort', () => reject(options.signal.reason || new DOMException('Aborted', 'AbortError')))
+          return new Promise(function (resolve, reject) {
+            if (options.signal) options.signal.addEventListener('abort', function () { reject(options.signal.reason || new DOMException('Aborted', 'AbortError')) })
           })
         }
         return origGet(options)
       }, 'get')
     }
-  })()`)
-  } catch (e) {}
+
+    /* clipboard guard: tell Min+ (in the isolated world, via synchronous DOM events) before and after a page
+       writes to the clipboard with the async clipboard API. Copy events are watched from the isolated world. */
+    if (window.Clipboard && Clipboard.prototype) {
+      ['writeText', 'write'].forEach(function (name) {
+        const orig = Clipboard.prototype[name]
+        if (!orig) return
+        Clipboard.prototype[name] = nativeLike(function () {
+          document.dispatchEvent(new CustomEvent('__minplus-clip-before'))
+          const p = orig.apply(this, arguments)
+          p.then(function () { document.dispatchEvent(new CustomEvent('__minplus-clip-after')) }, function () {})
+          return p
+        }, name)
+      })
+    }
+
+    /* clicking a site's notification switches to its tab */
+    if (window.Notification) {
+      const OrigNotification = window.Notification
+      const Wrapped = function Notification (title, options) {
+        const n = new OrigNotification(title, options)
+        try { n.addEventListener('click', function () { document.dispatchEvent(new CustomEvent('__minplus-notification-click')) }) } catch (e) {}
+        return n
+      }
+      Wrapped.prototype = OrigNotification.prototype
+      try {
+        Object.defineProperty(Wrapped, 'permission', { get: function () { return OrigNotification.permission } })
+        Object.defineProperty(Wrapped, 'maxActions', { get: function () { return OrigNotification.maxActions } })
+      } catch (e) {}
+      Wrapped.requestPermission = OrigNotification.requestPermission.bind(OrigNotification)
+      nativeLike(Wrapped, 'Notification')
+      try { window.Notification = Wrapped } catch (e) {}
+    }
+  })
 }
 
 /* On Google's sign-in page Min sends a Firefox user agent (Google blocks sign-in from embedded Chromium).
-   Make the page's JavaScript see Firefox too, otherwise the mismatch gets flagged as "not secure". */
-// top-level sign-in pages only: Google's buttons embedded in other sites (iframes) break with it
+   The page's JavaScript has to see Firefox too, from the very first script, or the mismatch gets flagged as
+   "this browser may not be secure". Top-level pages only: Google's buttons inside other sites break with it. */
 if (window.location.hostname === 'accounts.google.com' && window.self === window.top) {
-  try {
-    const fxUA = ipc.sendSync('plusGetFirefoxUA')
-    if (fxUA) {
-      electron.webFrame.executeJavaScript(`(function () {
-        const ua = ${JSON.stringify(fxUA)}
-        const def = (obj, prop, value) => { try { Object.defineProperty(obj, prop, { get: () => value, configurable: true }) } catch (e) {} }
-        def(Navigator.prototype, 'userAgent', ua)
-        def(Navigator.prototype, 'appVersion', ua.slice(ua.indexOf('/') + 1).replace(/ Gecko.*$/, ''))
-        def(Navigator.prototype, 'vendor', '')
-        def(Navigator.prototype, 'userAgentData', undefined)
-        def(Navigator.prototype, 'oscpu', /Windows/.test(ua) ? 'Windows NT 10.0; Win64; x64' : (/Mac/.test(ua) ? 'Intel Mac OS X 10.15' : 'Linux x86_64'))
-        try { delete window.chrome } catch (e) {}
-        if (window.chrome) { try { Object.defineProperty(window, 'chrome', { value: undefined, configurable: true, writable: true }) } catch (e) {} }
-      })()`)
+  let fxUA = null
+  try { fxUA = ipc.sendSync('plusGetFirefoxUA') } catch (e) {}
+  if (fxUA) {
+    plusInMainWorld(function (ua) {
+      const def = function (obj, prop, value) { try { Object.defineProperty(obj, prop, { get: function () { return value }, configurable: true }) } catch (e) {} }
+      def(Navigator.prototype, 'userAgent', ua)
+      def(Navigator.prototype, 'appVersion', '5.0 (' + (ua.match(/\(([^)]+)\)/) || ['', 'Windows'])[1].split(';')[0] + ')')
+      def(Navigator.prototype, 'vendor', '')
+      def(Navigator.prototype, 'productSub', '20100101')
+      def(Navigator.prototype, 'userAgentData', undefined)
+      def(Navigator.prototype, 'oscpu', /Windows/.test(ua) ? 'Windows NT 10.0; Win64; x64' : (/Mac/.test(ua) ? 'Intel Mac OS X 10.15' : 'Linux x86_64'))
+    }, [fxUA])
+  }
+}
+
+/* ---------- clipboard guard (isolated world) ---------- */
+// Sites can silently put text on your clipboard (e.g. a fake "verify you're human" page that copies a
+// PowerShell command and tells you to paste it into Win+R). Min+ notes the clipboard before a page copies,
+// and if what ends up there isn't what you selected, puts the old content back and asks you first.
+if (!plusCaptchaFrame) {
+  const plusSelectedText = function () {
+    const el = document.activeElement
+    if (el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|url|email|tel|password|number)?$/i.test(el.type || '')))) {
+      try { if (el.selectionEnd > el.selectionStart) return el.value.substring(el.selectionStart, el.selectionEnd) } catch (e) {}
     }
-  } catch (e) {}
+    const sel = window.getSelection ? window.getSelection() : null
+    return sel ? sel.toString() : ''
+  }
+  const plusClipBefore = function () {
+    try { ipc.sendSync('plusClipSnapshot') } catch (e) {}
+  }
+  const plusClipCheck = function (expected) {
+    setTimeout(function () {
+      ipc.send('plusClipCheck', { host: window.location.hostname, expected: expected })
+    }, 60)
+  }
+  const onCopy = function () {
+    plusClipBefore()
+    plusClipCheck(plusSelectedText())
+  }
+  document.addEventListener('copy', onCopy, true)
+  document.addEventListener('cut', onCopy, true)
+  document.addEventListener('__minplus-clip-before', plusClipBefore, true)
+  document.addEventListener('__minplus-clip-after', function () { plusClipCheck(null) }, true)
+  document.addEventListener('__minplus-notification-click', function () { ipc.send('plusNotificationClick') }, true)
 }
 
 ;(function () {
